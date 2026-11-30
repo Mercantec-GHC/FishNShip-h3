@@ -1,10 +1,8 @@
 <?php
-use App\Routers\ApiRouter;
 use App\Services\DatabaseService;
 
-$api = new ApiRouter();
-
-$db = DatabaseService::getInstance();
+/** @var DatabaseService $db */
+/** @var \App\Routers\ApiRouter $api */
 
 $api->addEndpoint('GET', '/status', function () {
     echo json_encode([
@@ -34,7 +32,7 @@ $api->addEndpoint('GET', '/fish', function() use ($db) {
             return;
         }
         
-        echo json_encode($items);
+        echo json_encode(['fish' => $items]);
         return;
     }
 
@@ -46,8 +44,7 @@ $api->addEndpoint('GET', '/fish', function() use ($db) {
         echo json_encode(['error' => 'Item not found']);
         return;
     }
-    $item = ['fish' => $item];
 
-    echo json_encode($item);
+    echo json_encode(['fish' => $item]);
 });
 
