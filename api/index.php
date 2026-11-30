@@ -10,6 +10,7 @@ $dotenv->safeLoad();
 
 $api = new ApiRouter();
 
-require_once __DIR__ . '/public/endpoints.php';
+require_once __DIR__ . '/public/Endpoints.php';
+require_once __DIR__ . '/public/EndpointsUser.php';
 
 $api->handleRequest();

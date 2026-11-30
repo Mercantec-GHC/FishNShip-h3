@@ -51,14 +51,3 @@ $api->addEndpoint('GET', '/fish', function() use ($db) {
     echo json_encode($item);
 });
 
-// // User
-// $api->addEndpoint('POST', '/login', function() use ($db) {
-
-
-//     echo json_encode();
-// });
-
-// $api->addEndpoint('POST', '/register', function() use ($db) {
-
-//     echo json_encode();
-// });
