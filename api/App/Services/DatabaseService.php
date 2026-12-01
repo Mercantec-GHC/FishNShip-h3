@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use Exception;
 use PDO;
 use PDOException;
+use MigrationService;
 
 final class DatabaseService
 {
@@ -18,7 +20,12 @@ final class DatabaseService
             $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_OBJ);
         } catch (PDOException $e) {
             echo "Database connection failed: " . $e->getMessage();
-            return;
+            // return;
+        }
+        try {
+            $this->run("SELECT");
+        } catch (Exception $e) {
+
         }
     }
 

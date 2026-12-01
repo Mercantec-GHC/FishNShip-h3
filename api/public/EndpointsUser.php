@@ -5,15 +5,7 @@ use App\Services\UserService;
 /** @var DatabaseService $db */
 /** @var \App\Routers\ApiRouter $api */
 
-$api->addEndpoint('GET', '/status', function () {
-    echo json_encode([
-        "api" => "online",
-        "database" => DatabaseService::isOnline() ? "online" : "offline",
-    ]);
-});
-
 $api->addEndpoint('POST', '/login', function() use ($db) {
-
     $data = json_decode(file_get_contents('php://input'), true);
 
     $username = $data['username'];
@@ -42,7 +34,6 @@ $api->addEndpoint('POST', '/login', function() use ($db) {
 });
 
 $api->addEndpoint('POST', '/register', function() use ($db) {
-
     $data = json_decode(file_get_contents('php://input'), true);
 
     $username = $data['username'];
