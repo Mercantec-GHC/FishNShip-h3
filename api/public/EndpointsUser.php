@@ -1,5 +1,6 @@
 <?php
 use App\Services\DatabaseService;
+use App\Services\UserService;
 
 /** @var DatabaseService $db */
 /** @var \App\Routers\ApiRouter $api */
@@ -18,7 +19,26 @@ $api->addEndpoint('POST', '/login', function() use ($db) {
     $username = $data['username'];
     $password = $data['password'];
 
-    echo json_encode(['username' => $username]);
+    if ($username == "" || $password == "") {
+        http_response_code(400);
+        echo json_encode(['ERROR' => 'Username or password is empty']);
+        return;
+    }
+
+    $result = $db->run('SELECT * FROM fish_users where username = ?', [$username])->fetch();
+    $hashed_password = $result->password ?? null;
+
+    if (password_verify($password, $hashed_password)) {
+        $userId = $result->userId;
+        // $result = $db->run('SELECT * FROM fish_users WHERE username = ?', [$username])->fetch();
+        // echo json_encode(['test' => $result->userId]);
+        echo json_encode(['SUCCESS' => true, 'username' => $username, 'userId' => $userId]);
+        return;
+    }
+
+    http_response_code(401);
+
+    echo json_encode(['SUCCESS' => false, 'ERROR' => 'Invalid username or password']);
 });
 
 $api->addEndpoint('POST', '/register', function() use ($db) {
@@ -26,13 +46,48 @@ $api->addEndpoint('POST', '/register', function() use ($db) {
     $data = json_decode(file_get_contents('php://input'), true);
 
     $username = $data['username'];
+    $email = $data['email'];
     $password = $data['password'];
     $cpassword = $data['cpassword'];
 
+    $stmt = $db->run('SELECT * FROM fish_users WHERE username = ?', [$username]);
+
+    if ($stmt->fetch()) {
+        http_response_code(400);
+        echo json_encode(['ERROR' => 'Username already exists']);
+        return;
+    }
+
+    $stmt = $db->run('SELECT * FROM fish_users WHERE email = ?', [$email]);
+
+    if ($stmt->fetch()) {
+        http_response_code(400);
+        echo json_encode(['ERROR' => 'Email already exists']);
+        return;
+    }
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        http_response_code(400);
+        echo json_encode(['ERROR' => 'Invalid email address']);
+        return;
+    }
+
     if ($password != $cpassword) {
+        http_response_code(400);
         echo json_encode(['ERROR' => 'Passwords do not match']);
         return;
     }
 
-    echo json_encode(['SUCCESS' => 'Signup Successfull']);
+    $hash = password_hash($password, PASSWORD_DEFAULT);
+
+    $user = new UserService($username, $email, $hash);
+    $db->run('INSERT INTO fish_users (username, email, password) VALUES (?, ?, ?)',
+    [
+        $user->username,
+        $user->email,
+        $user->password
+    ]
+    );
+
+    echo json_encode(['SUCCESS' => 'WOOHOO']);
 });
