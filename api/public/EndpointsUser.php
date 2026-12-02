@@ -1,4 +1,8 @@
+
 <?php
+
+require_once __DIR__ . '/../../backend/mqtt_publish.php';
+
 use App\Services\DatabaseService;
 use App\Services\UserService;
 
@@ -134,7 +138,10 @@ $api->addEndpoint('POST', '/register', function () use ($db) {
         ]
     );
 
-    $result = $db->run('SELECT * FROM fish_users WHERE username = ?', [$user->username])->fetch();
+    $result = $db->run(
+        'SELECT * FROM fish_users WHERE username = ?',
+        [$user->username]
+    )->fetch();
 
     echo json_encode([
         'success' => true,
@@ -149,27 +156,70 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
     $data = json_decode(file_get_contents('php://input'), true);
 
     $userId = $data['userId'] ?? '';
-    $fishes = $data['fishes'];
+    $fishes = $data['fishes'] ?? [];
 
     try {
-        $db->run('INSERT INTO fish_orders (userId) VALUES (?)', [$userId]);
+        // Create the order
+        $db->run(
+            'INSERT INTO fish_orders (userId) VALUES (?)',
+            [$userId]
+        );
 
-        $orderId = $db->lastInsertId();
+        $orderId = (int) $db->lastInsertId();
+
+        // Collect fish IDs
+        $fishIds = [];
 
         foreach ($fishes as $fish) {
+
+            $fishId = (int) $fish['id'];
+            $quantity = (int) $fish['quantity'];
+
+            // Save fish in the database
             $db->run(
                 'INSERT INTO fish_order_products (orderId, fishId, amount) VALUES (?, ?, ?)',
                 [
                     $orderId,
-                    $fish['id'],
-                    $fish['quantity']
+                    $fishId,
+                    $quantity
                 ]
             );
+
+            // Repeat fish ID according to quantity
+            for ($i = 0; $i < $quantity; $i++) {
+                $fishIds[] = $fishId;
+            }
         }
 
-        echo json_encode(['success' => true, 'userId' => $userId, 'fishes' => $fishes]);
+    } catch (\Throwable $error) {
+
+        http_response_code(500);
+
+        echo json_encode([
+            'success' => false,
+            'message' => 'Could not create order'
+        ]);
+
+        return;
     }
-    catch (error) {
-        echo json_encode(['success' => false]);
+
+    // Send order to warehouse through MQTT
+    try {
+
+        publishWarehouseOrder($orderId, $fishIds);
+
+        $warehouseSent = true;
+
+    } catch (\Throwable $error) {
+
+        $warehouseSent = false;
     }
+
+    echo json_encode([
+        'success' => true,
+        'orderId' => $orderId,
+        'userId' => $userId,
+        'fishes' => $fishes,
+        'warehouseSent' => $warehouseSent
+    ]);
 });
