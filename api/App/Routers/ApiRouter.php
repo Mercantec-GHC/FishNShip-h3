@@ -5,7 +5,7 @@ namespace App\Routers;
 
 final class ApiRouter
 {
-    private array $routes = [];
+    public array $routes = [];
 
     public function addEndpoint(string $method, string $path, callable $handler): void
     {
@@ -14,8 +14,9 @@ final class ApiRouter
         $this->routes[strtoupper($method)][$pattern] = $handler;
     }
 
-    public function handleRequest(): void
+    public function handleRequest(array $pending): void
     {
+
         $method = $_SERVER['REQUEST_METHOD'];
         $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
@@ -38,8 +39,13 @@ final class ApiRouter
         if (isset($this->routes[$method][$path])) {
             call_user_func($this->routes[$method][$path]);
         } else {
-            http_response_code(404);
-            echo json_encode(["error" => "Endpoint not found", "path" => $path]);
+            if($pending) {
+                http_response_code(404);
+                echo json_encode(["ERROR" => "Database out of date"]);
+            } else {
+                http_response_code(404);
+                echo json_encode(["ERROR" => "Endpoint not found", "path" => $path]);
+            }
         }
     }
 }

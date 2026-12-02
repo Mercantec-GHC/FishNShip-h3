@@ -4,6 +4,12 @@ use App\Services\DatabaseService;
 /** @var DatabaseService $db */
 /** @var \App\Routers\ApiRouter $api */
 
+$api->addEndpoint('GET', '/', function () use ($api) {
+    header("Content-Type: text/html; charset=UTF-8");
+
+    require __DIR__ . '/../admin/index.php';
+});
+
 $api->addEndpoint('GET', '/status', function () {
     echo json_encode([
         "api" => "online",
