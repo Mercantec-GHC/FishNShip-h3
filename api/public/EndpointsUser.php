@@ -149,11 +149,27 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
     $data = json_decode(file_get_contents('php://input'), true);
 
     $userId = $data['userId'] ?? '';
-    $fishes = $data['fishId'];
+    $fishes = $data['fishes'];
 
-    // $db->run('INSERT INTO fish_orders (userId) VALUES (?)', [$userId]);
+    try {
+        $db->run('INSERT INTO fish_orders (userId) VALUES (?)', [$userId]);
 
-    // $orderId = $db->lastInsertId();
+        $orderId = $db->lastInsertId();
 
-    echo json_encode(['success' => true, 'fishes' => []]);
+        foreach ($fishes as $fish) {
+            $db->run(
+                'INSERT INTO fish_order_products (orderId, fishId, amount) VALUES (?, ?, ?)',
+                [
+                    $orderId,
+                    $fish['id'],
+                    $fish['quantity']
+                ]
+            );
+        }
+
+        echo json_encode(['success' => true, 'userId' => $userId, 'fishes' => $fishes]);
+    }
+    catch (error) {
+        echo json_encode(['success' => false]);
+    }
 });
