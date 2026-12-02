@@ -30,7 +30,7 @@ $api->addEndpoint('GET', '/fish', function() use ($db) {
 
     // Get all fish
     if (!$hasId) {
-        $items = $db->run('SELECT id, name, price FROM fish')->fetchAll();
+        $items = $db->run('SELECT id, name, price, soldOut FROM fish')->fetchAll();
         
         if (empty($items)) {
             http_response_code(404);
@@ -43,7 +43,7 @@ $api->addEndpoint('GET', '/fish', function() use ($db) {
     }
 
     // Get exact fish
-    $item = $db->run('SELECT id, name, price FROM fish WHERE id = ?', [$id])->fetch();
+    $item = $db->run('SELECT id, name, price, soldOut FROM fish WHERE id = ?', [$id])->fetch();
 
     if (!$item) {
         http_response_code(404);

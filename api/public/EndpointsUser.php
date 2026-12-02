@@ -143,3 +143,17 @@ $api->addEndpoint('POST', '/register', function () use ($db) {
         'username' => $result->username
     ]);
 });
+
+$api->addEndpoint('POST', '/order', function () use ($db) {
+
+    $data = json_decode(file_get_contents('php://input'), true);
+
+    $userId = $data['userId'] ?? '';
+    $fishes = $data['fishId'];
+
+    // $db->run('INSERT INTO fish_orders (userId) VALUES (?)', [$userId]);
+
+    // $orderId = $db->lastInsertId();
+
+    echo json_encode(['success' => true, 'fishes' => []]);
+});

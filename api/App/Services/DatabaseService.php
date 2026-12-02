@@ -34,9 +34,9 @@ final class DatabaseService
         try {
             // Try connecting with a 2-second timeout so it doesn't hang
             $pdo = new PDO(
-                "mysql:host={$_ENV['MYSQL_HOST']};dbname={$_ENV['MYSQL_DATABASE']};charset=utf8mb4", 
-                $_ENV['MYSQL_USERNAME'], 
-                $_ENV['MYSQL_PASSWORD'], 
+                "mysql:host={$_ENV['MYSQL_HOST']};dbname={$_ENV['MYSQL_DATABASE']};charset=utf8mb4",
+                $_ENV['MYSQL_USERNAME'],
+                $_ENV['MYSQL_PASSWORD'],
                 [PDO::ATTR_TIMEOUT => 2]
             );
             return true;
@@ -68,5 +68,10 @@ final class DatabaseService
         $stmt->execute($args);
 
         return $stmt;
+    }
+
+    public function lastInsertId(): string|false
+    {
+        return $this->db->lastInsertId();
     }
 }
