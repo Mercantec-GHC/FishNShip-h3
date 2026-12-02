@@ -7,7 +7,11 @@ export function parseSignalFrame(line) {
   if (!digital) return null;
   // The sketch can append its own telemetry after the eight digital levels.
   const analog = analogPattern.exec(text.slice(digital[0].length));
+  const report = /\s(Q1=[01]\s+Q2=[01](?:\s+Q3=[01]\s+Q4=[01]\s+Q5=[01]\s+Q6=[01]\s+Q7=[01]\s+Q8=[01])?)$/.exec(text);
+  const outputs = report ? report[1].split(/\s+/).map(field => Number(field.at(-1))) : null;
   return {
+    outputs,
+    belt: outputs?.slice(0, 2) ?? null,
     digital: digital.slice(1).map(Number),
     analog: analog ? analog.slice(1, 4).map(Number) : [],
     adc: analog?.[4] === undefined ? [] : analog.slice(4, 7).map(Number),
@@ -15,12 +19,12 @@ export function parseSignalFrame(line) {
   };
 }
 
-// Both pages use the same read-only Web Serial connection and frame timeout.
+// Both pages use the same Web Serial connection and frame timeout.
 export function createSignalMonitor({ onLines } = {}) {
   const serial = navigator.serial;
   const listeners = new Set();
   let phase = serial ? 'disconnected' : 'unsupported';
-  let message = serial ? 'Ingen Arduino tilsluttet' : 'Brug Chrome eller Edge til Arduino via USB.';
+  let message = serial ? 'No Arduino connected' : 'Use Chrome or Edge to connect to Arduino via USB.';
   let frame = null;
   let connection = null;
   let lastPort;
@@ -69,8 +73,8 @@ export function createSignalMonitor({ onLines } = {}) {
     link.timer = setTimeout(() => {
       if (connection !== link || link.stopping) return;
       update('stale', link.receivedSerial
-        ? 'USB tilsluttet. Ingen nye DI0–DI7-målinger.'
-        : 'Ingen Arduino-data. Tjek skitsen og porten.');
+        ? 'USB connected. No new DI0–DI7 readings.'
+        : 'No Arduino data. Check the sketch and port.');
     }, 2500);
   }
 
@@ -92,7 +96,7 @@ export function createSignalMonitor({ onLines } = {}) {
         for (const line of lines) {
           const nextFrame = parseSignalFrame(line);
           if (!nextFrame) continue;
-          update('live', 'Arduino tilsluttet', nextFrame);
+          update('live', 'Arduino connected', nextFrame);
           waitForFrame(link);
         }
       }
@@ -101,11 +105,12 @@ export function createSignalMonitor({ onLines } = {}) {
     } finally {
       clearTimeout(link.timer);
       link.reader.releaseLock();
+      await link.pendingWrite;
       await link.port.close().catch(error => { link.closeError = error; });
       connection = null;
       update(failed || link.closeError ? 'error' : 'disconnected', failed || link.closeError
-        ? 'Arduino-forbindelsen blev afbrudt. Kontrollér USB-porten.'
-        : 'Arduino afbrudt.');
+        ? 'Arduino disconnected. Check the USB port.'
+        : 'Arduino disconnected.');
       void refreshPorts();
     }
   }
@@ -114,20 +119,20 @@ export function createSignalMonitor({ onLines } = {}) {
     if (!serial || attempt || connection) return;
     const currentAttempt = { cancelled: false };
     attempt = currentAttempt;
-    update('opening', 'Åbner USB-forbindelse…');
+    update('opening', 'Opening USB connection…');
     let port;
     let opened = false;
     try {
       port = choose ? await serial.requestPort() : reconnectPort();
       if (!port || currentAttempt.cancelled) {
-        update('disconnected', 'Ingen Arduino tilsluttet');
+        update('disconnected', 'No Arduino connected');
         return;
       }
       await port.open({ baudRate: 115200 });
       opened = true;
       if (currentAttempt.cancelled) {
         await port.close();
-        update('disconnected', 'Arduino afbrudt.');
+        update('disconnected', 'Arduino disconnected.');
         return;
       }
       const link = { port, reader: port.readable.getReader(), stopping: false };
@@ -135,13 +140,13 @@ export function createSignalMonitor({ onLines } = {}) {
       lastPort = port;
       link.reading = read(link);
       waitForFrame(link);
-      update('waiting', 'Venter på signaler fra Arduino…');
+      update('waiting', 'Waiting for signals from Arduino…');
     } catch (error) {
       if (opened) await port.close().catch(() => {});
       if (error.name === 'NotFoundError' || currentAttempt.cancelled) {
-        update('disconnected', 'Ingen Arduino tilsluttet');
+        update('disconnected', 'No Arduino connected');
       } else {
-        update('error', 'Porten kunne ikke åbnes. Luk Serial Monitor og prøv igen.');
+        update('error', 'Could not open the port. Close Serial Monitor and try again.');
       }
     } finally {
       attempt = null;
@@ -150,18 +155,36 @@ export function createSignalMonitor({ onLines } = {}) {
     }
   }
 
+  function sendMotor(command) {
+    const link = connection;
+    const count = frame?.outputs?.length ?? 0;
+    if (!count || (command !== 'STOP' && (!/^Q[1-8]$/.test(command) || Number(command[1]) > count)) || !link || link.stopping ||
+        !link.port.writable || (link.pendingWrite && command !== 'STOP')) return;
+    const write = async () => {
+      const writer = link.port.writable.getWriter();
+      try { await writer.write(new TextEncoder().encode((count === 2 ? 'BELT ' : 'MOTOR ') + command + '\n')); }
+      finally { writer.releaseLock(); }
+    };
+    const pending = Promise.resolve(link.pendingWrite).then(write);
+    link.pendingWrite = pending.catch(() => {});
+    const current = link.pendingWrite;
+    return pending.finally(() => { if (link.pendingWrite === current) link.pendingWrite = null; });
+  }
+
   async function disconnect() {
     if (attempt) attempt.cancelled = true;
     const link = connection;
     if (!link) return;
     if (!link.stopping) {
+      const stop = sendMotor('STOP');
       link.stopping = true;
+      await stop?.catch(() => {});
       clearTimeout(link.timer);
-      update('closing', 'Frigiver USB-porten…');
+      update('closing', 'Releasing USB port…');
       await link.reader.cancel().catch(() => {});
     }
     await link.reading;
-    if (link.closeError) throw new Error('USB-porten kunne ikke frigives. Tilslut Arduino igen.');
+    if (link.closeError) throw new Error('Could not release the USB port. Reconnect the Arduino.');
   }
 
   if (serial) {
@@ -177,6 +200,8 @@ export function createSignalMonitor({ onLines } = {}) {
       listener(snapshot());
       return () => listeners.delete(listener);
     },
+    sendMotor,
+    sendBelt: sendMotor,
     connect: () => open(true),
     reconnect: () => open(false),
     disconnect,
