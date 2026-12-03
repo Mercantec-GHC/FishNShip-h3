@@ -8,6 +8,7 @@
         }
     },
     "require": {
-        "vlucas/phpdotenv": "^5.8"
+        "vlucas/phpdotenv": "^5.8",
+        "phpmailer/phpmailer": "^7.3"
     }
 }
