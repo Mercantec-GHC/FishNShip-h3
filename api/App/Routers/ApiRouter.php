@@ -7,8 +7,17 @@ final class ApiRouter
 {
     public array $routes = [];
 
-    public function addEndpoint(string $method, string $path, callable $handler): void
+    public array $displayRoutes = [];
+
+    public function addEndpoint(string $method, string $path, callable $handler, string $description = "No description"): void
     {
+        $this->displayRoutes[] = [
+            'method' => $method,
+            'handler' => $handler,
+            'path' => $path,
+            'description' => $description
+        ];
+
         // "/items/{id}" becomes "#^/items/(?<id>[^/]+)$#"
         $pattern = '#^' . preg_replace('#\{(\w+)\}#', '(?<$1>[^/]+)', $path) . '$#';
         $this->routes[strtoupper($method)][$pattern] = $handler;

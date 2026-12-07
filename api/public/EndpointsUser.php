@@ -10,15 +10,6 @@ use PHPMailer\PHPMailer\SMTP;
 /** @var DatabaseService $db */
 /** @var \App\Routers\ApiRouter $api */
 
-$api->addEndpoint('GET', '/status', function () {
-    echo json_encode([
-        "success" => true,
-        "message" => "API is online",
-        "api" => "online",
-        "database" => DatabaseService::isOnline() ? "online" : "offline",
-    ]);
-});
-
 $api->addEndpoint('POST', '/login', function () use ($db) {
 
     $data = json_decode(file_get_contents('php://input'), true);

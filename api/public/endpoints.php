@@ -12,38 +12,28 @@ $api->addEndpoint('GET', '/', function () use ($api) {
 
 $api->addEndpoint('GET', '/status', function () {
     echo json_encode([
+        "success" => true,
         "api" => "online",
         "database" => DatabaseService::isOnline() ? "online" : "offline",
     ]);
-});
+}, 'Get the status of the api and database');
 
-$api->addEndpoint('GET', '/fish', function() use ($db) {
-    $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-    $hasId = isset($_GET['id']);
-
-    // Make sure the givin id is valid
-    if ($hasId && $id === false) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Invalid ID format']);
-        return;
-    }
+$api->addEndpoint('GET', '/fish', function()  use ($db) {
 
     // Get all fish
-    if (!$hasId) {
-        $items = $db->run('SELECT id, name, price, soldOut FROM fish')->fetchAll();
-        
-        if (empty($items)) {
-            http_response_code(404);
-            echo json_encode(['error' => 'No items found']);
-            return;
-        }
-        
-        echo json_encode(['fish' => $items]);
+    $items = $db->run('SELECT id, name, price, soldOut FROM fish')->fetchAll();
+    
+    if (empty($items)) {
+        http_response_code(404);
+        echo json_encode(['error' => 'No items found']);
         return;
     }
+    
+    echo json_encode(['fish' => $items]);
+}, 'Gets all fishes from database');
 
-    // Get exact fish
-    $item = $db->run('SELECT id, name, price, soldOut FROM fish WHERE id = ?', [$id])->fetch();
+$api->addEndpoint('GET', '/fish/{id}', function($params) use ($db) {
+    $item = $db->run('SELECT id, name, price, soldOut FROM fish WHERE id = ?',[$params['id']])->fetch();
 
     if (!$item) {
         http_response_code(404);
@@ -52,5 +42,4 @@ $api->addEndpoint('GET', '/fish', function() use ($db) {
     }
 
     echo json_encode(['fish' => $item]);
-});
-
+}, 'Gets fish by id from database');
