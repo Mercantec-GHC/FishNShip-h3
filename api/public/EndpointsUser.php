@@ -392,6 +392,3 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
         'mailSent' => $mailSent
     ]);
 }, "Puts the order in the database and sends an order conformation email");
-
-
-
