@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Your order has shipped</title>
+    </head>
+    <body
+        style="
+            margin: 0;
+            padding: 24px 12px;
+            background-color: #f2f7fb;
+            font-family: Arial, Helvetica, sans-serif;
+            color: #17324d;
+        "
+    >
+        <table
+            role="presentation"
+            width="100%"
+            cellspacing="0"
+            cellpadding="0"
+            border="0"
+            style="background-color: #f2f7fb"
+        >
+            <tr>
+                <td align="center">
+                    <table
+                        role="presentation"
+                        width="600"
+                        cellspacing="0"
+                        cellpadding="0"
+                        border="0"
+                        style="
+                            width: 100%;
+                            max-width: 600px;
+                            background-color: #ffffff;
+                            border-radius: 12px;
+                            overflow: hidden;
+                        "
+                    >
+                        <tr>
+                            <td
+                                style="
+                                    background-color: #0876b9;
+                                    padding: 28px 32px;
+                                    text-align: center;
+                                    color: #ffffff;
+                                "
+                            >
+                                <h1 style="margin: 0; font-size: 26px">
+                                    Fish ’n Ship
+                                </h1>
+                                <p style="margin: 8px 0 0; font-size: 15px">
+                                    Your order is on its way
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td style="padding: 32px">
+                                <h2 style="margin: 0 0 16px; font-size: 22px">
+                                    Good news, {{customer_name}}!
+                                </h2>
+
+                                <p
+                                    style="
+                                        margin: 0 0 24px;
+                                        font-size: 16px;
+                                        line-height: 1.5;
+                                    "
+                                >
+                                    Your order has been shipped. Here are the
+                                    details:
+                                </p>
+
+                                <table
+                                    role="presentation"
+                                    width="100%"
+                                    cellspacing="0"
+                                    cellpadding="0"
+                                    border="0"
+                                    style="
+                                        border-collapse: collapse;
+                                        margin-bottom: 24px;
+                                    "
+                                >
+                                    <tr>
+                                        <td
+                                            style="
+                                                padding: 10px 0;
+                                                border-bottom: 1px solid #dce7ef;
+                                                color: #587084;
+                                            "
+                                        >
+                                            Order number
+                                        </td>
+                                        <td
+                                            align="right"
+                                            style="
+                                                padding: 10px 0;
+                                                border-bottom: 1px solid #dce7ef;
+                                                font-weight: bold;
+                                            "
+                                        >
+                                            {{order_number}}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td
+                                            style="
+                                                padding: 10px 0;
+                                                border-bottom: 1px solid #dce7ef;
+                                                color: #587084;
+                                            "
+                                        >
+                                            Carrier
+                                        </td>
+                                        <td
+                                            align="right"
+                                            style="
+                                                padding: 10px 0;
+                                                border-bottom: 1px solid #dce7ef;
+                                            "
+                                        >
+                                            {{carrier}}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td
+                                            style="
+                                                padding: 10px 0;
+                                                color: #587084;
+                                            "
+                                        >
+                                            Tracking number
+                                        </td>
+                                        <td
+                                            align="right"
+                                            style="padding: 10px 0"
+                                        >
+                                            {{tracking_number}}
+                                        </td>
+                                    </tr>
+                                </table>
+
+                                <p style="margin: 0 0 24px; text-align: center">
+                                    <a
+                                        href="{{tracking_url}}"
+                                        style="
+                                            display: inline-block;
+                                            padding: 12px 20px;
+                                            background-color: #0876b9;
+                                            color: #ffffff;
+                                            text-decoration: none;
+                                            border-radius: 6px;
+                                            font-weight: bold;
+                                        "
+                                    >
+                                        Track your order
+                                    </a>
+                                </p>
+
+                                <p
+                                    style="
+                                        margin: 0;
+                                        font-size: 15px;
+                                        line-height: 1.5;
+                                        color: #587084;
+                                    "
+                                >
+                                    Thanks for choosing Fish ’n Ship. We hope
+                                    you enjoy your order!
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td
+                                style="
+                                    background-color: #eaf3f9;
+                                    padding: 20px 32px;
+                                    text-align: center;
+                                    color: #587084;
+                                    font-size: 13px;
+                                "
+                            >
+                                Fish ’n Ship
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </body>
+</html>

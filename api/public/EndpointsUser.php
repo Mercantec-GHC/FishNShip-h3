@@ -4,6 +4,8 @@ require_once __DIR__ . '/../../backend/mqtt_publish.php';
 
 use App\Services\DatabaseService;
 use App\Services\UserService;
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\SMTP;
 
 /** @var DatabaseService $db */
 /** @var \App\Routers\ApiRouter $api */
@@ -214,11 +216,91 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
         $warehouseSent = false;
     }
 
+    if ($warehouseSent) {
+        //send mail with php mailer
+        $mailSent = false;
+
+        $customer = $db->run('SELECT username, email FROM fish_users WHERE userId = ?', [$userId])->fetch();
+
+        $items = $db->run(
+            'SELECT fish.name, fish.price, fish_order_products.amount AS quantity
+            FROM fish_order_products
+            JOIN fish ON fish.id = fish_order_products.fishId
+            WHERE fish_order_products.orderId = ?',
+            [$orderId]
+        )->fetchAll();
+
+        $escape = static fn($value) => htmlspecialchars(
+            (string) $value,
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        );
+
+        $itemsRows = '';
+        $orderTotal = 0;
+
+        foreach ($items as $item) {
+            $quantity = (int) $item->quantity;
+            $lineTotal = (float) $item->price * $quantity;
+            $orderTotal += $lineTotal;
+
+            $itemsRows .= '
+            <tr>
+                <td style="padding:12px 0; border-bottom:1px solid #dce7ef;">
+                    <strong>' . $escape($item->name) . '</strong><br>
+                    <span>Quantity: ' . $quantity . '</span>
+                </td>
+                <td align="right" style="padding:12px 0; border-bottom:1px solid #dce7ef;">
+                    €' . number_format($lineTotal, 2) . '
+                </td>
+            </tr>';
+        }
+
+        $template = file_get_contents(__DIR__ . '/mails/orderPlacedMail.html');
+
+        if ($customer && $template !== false) {
+            $emailBody = strtr($template, [
+                '{{customer_name}}' => $escape($customer->username),
+                '{{order_number}}' => $escape($orderId),
+                '{{order_date}}' => date('Y-m-d'),
+                '{{items_rows}}' => $itemsRows,
+                '{{order_total}}' => '€' . number_format($orderTotal, 2),
+            ]);
+        }
+
+        $mail = new PHPMailer();
+
+        $mail->isSMTP();
+        $mail->Host = 'smtp.gmail.com';
+        $mail->SMTPAuth = true;
+        $mail->Username = 'fishnship.fish@gmail.com';
+        $mail->Password = $_ENV['FISHNSHIP_GMAIL_APP_PASSWORD'] ?? '';
+        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port = 587;
+
+        $mail->setFrom('fishnship.fish@gmail.com', "Fish 'n Ship");
+        $mail->addAddress($customer->email, $customer->username);
+        $mail->Subject = 'Your order has been placed';
+        $mail->isHTML(true);
+        $mail->Body = $emailBody;
+        $mail->AltBody = 'Your order #' . $orderId . ' has been placed. '
+            . 'Total: €' . number_format($orderTotal, 2);
+
+        $mailSent = $mail->send();
+
+        if (!$mailSent) {
+            error_log('PHPMailer error: ' . $mail->ErrorInfo);
+        }
+    } else {
+        error_log('Could not load the customer or order email template.');
+    }
+
     echo json_encode([
         'success' => true,
         'orderId' => $orderId,
         'userId' => $userId,
         'fishes' => $fishes,
-        'warehouseSent' => $warehouseSent
+        'warehouseSent' => $warehouseSent,
+        'mailSent' => $mailSent
     ]);
 });

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Order confirmed</title>
+    </head>
+    <body
+        style="
+            margin: 0;
+            padding: 24px 12px;
+            background-color: #f2f7fb;
+            font-family: Arial, Helvetica, sans-serif;
+            color: #17324d;
+        "
+    >
+        <table
+            role="presentation"
+            width="100%"
+            cellspacing="0"
+            cellpadding="0"
+            border="0"
+            style="background-color: #f2f7fb"
+        >
+            <tr>
+                <td align="center">
+                    <table
+                        role="presentation"
+                        width="600"
+                        cellspacing="0"
+                        cellpadding="0"
+                        border="0"
+                        style="
+                            width: 100%;
+                            max-width: 600px;
+                            background-color: #ffffff;
+                            border-radius: 12px;
+                            overflow: hidden;
+                        "
+                    >
+                        <tr>
+                            <td
+                                style="
+                                    background-color: #0876b9;
+                                    padding: 28px 32px;
+                                    text-align: center;
+                                    color: #ffffff;
+                                "
+                            >
+                                <h1 style="margin: 0; font-size: 26px">
+                                    Fish ’n Ship
+                                </h1>
+                                <p style="margin: 8px 0 0; font-size: 15px">
+                                    Order confirmation
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td style="padding: 32px">
+                                <h2 style="margin: 0 0 16px; font-size: 22px">
+                                    Thanks for your order, {{customer_name}}!
+                                </h2>
+
+                                <p
+                                    style="
+                                        margin: 0 0 24px;
+                                        font-size: 16px;
+                                        line-height: 1.5;
+                                    "
+                                >
+                                    Your order has been placed successfully.
+                                    Here’s a summary for your records.
+                                </p>
+
+                                <table
+                                    role="presentation"
+                                    width="100%"
+                                    cellspacing="0"
+                                    cellpadding="0"
+                                    border="0"
+                                    style="
+                                        margin-bottom: 24px;
+                                        border-collapse: collapse;
+                                    "
+                                >
+                                    <tr>
+                                        <td
+                                            style="
+                                                padding: 10px 0;
+                                                border-bottom: 1px solid #dce7ef;
+                                                color: #587084;
+                                            "
+                                        >
+                                            Order number
+                                        </td>
+                                        <td
+                                            align="right"
+                                            style="
+                                                padding: 10px 0;
+                                                border-bottom: 1px solid #dce7ef;
+                                                font-weight: bold;
+                                            "
+                                        >
+                                            {{order_number}}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td
+                                            style="
+                                                padding: 10px 0;
+                                                border-bottom: 1px solid #dce7ef;
+                                                color: #587084;
+                                            "
+                                        >
+                                            Order date
+                                        </td>
+                                        <td
+                                            align="right"
+                                            style="
+                                                padding: 10px 0;
+                                                border-bottom: 1px solid #dce7ef;
+                                            "
+                                        >
+                                            {{order_date}}
+                                        </td>
+                                    </tr>
+                                </table>
+
+                                <h3 style="margin: 0 0 12px; font-size: 18px">
+                                    Your items
+                                </h3>
+
+                                <table
+                                    role="presentation"
+                                    width="100%"
+                                    cellspacing="0"
+                                    cellpadding="0"
+                                    border="0"
+                                    style="border-collapse: collapse"
+                                >
+                                    {{items_rows}}
+                                </table>
+
+                                <table
+                                    role="presentation"
+                                    width="100%"
+                                    cellspacing="0"
+                                    cellpadding="0"
+                                    border="0"
+                                    style="
+                                        margin-top: 16px;
+                                        border-collapse: collapse;
+                                    "
+                                >
+                                    <tr>
+                                        <td
+                                            style="
+                                                padding: 12px 0;
+                                                font-size: 18px;
+                                                font-weight: bold;
+                                            "
+                                        >
+                                            Total
+                                        </td>
+                                        <td
+                                            align="right"
+                                            style="
+                                                padding: 12px 0;
+                                                font-size: 18px;
+                                                font-weight: bold;
+                                                color: #0876b9;
+                                            "
+                                        >
+                                            {{order_total}}
+                                        </td>
+                                    </tr>
+                                </table>
+
+                                <p
+                                    style="
+                                        margin: 24px 0 0;
+                                        font-size: 15px;
+                                        line-height: 1.5;
+                                        color: #587084;
+                                    "
+                                >
+                                    If you have any questions about your order,
+                                    please contact our team.
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td
+                                style="
+                                    background-color: #eaf3f9;
+                                    padding: 20px 32px;
+                                    text-align: center;
+                                    color: #587084;
+                                    font-size: 13px;
+                                "
+                            >
+                                Thank you for choosing Fish ’n Ship.
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </body>
+</html>
