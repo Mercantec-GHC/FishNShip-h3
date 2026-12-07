@@ -5,7 +5,7 @@ require_once __DIR__ . '/../../backend/mqtt_publish.php';
 use App\Services\DatabaseService;
 use App\Services\UserService;
 use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\SMTP;
+use PHPMailer\PHPMailer\Exception;
 
 /** @var DatabaseService $db */
 /** @var \App\Routers\ApiRouter $api */
@@ -294,4 +294,103 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
         'warehouseSent' => $warehouseSent,
         'mailSent' => $mailSent
     ]);
+});
+
+
+
+$api->addEndpoint('GET', '/ship', function () use ($db) {
+
+    // Get the latest order and customer information
+    $result = $db->run(
+        'SELECT
+            fish_orders.orderId,
+            fish_users.username,
+            fish_users.email
+        FROM fish_orders
+        INNER JOIN fish_users
+            ON fish_orders.userId = fish_users.userId
+        ORDER BY fish_orders.orderId DESC
+        LIMIT 1'
+    )->fetch();
+
+    if (!$result) {
+        http_response_code(404);
+
+        echo json_encode([
+            'success' => false,
+            'message' => 'No orders found'
+        ]);
+
+        return;
+    }
+
+    try {
+        $mail = new PHPMailer(true);
+
+        // SMTP configuration
+        $mail->isSMTP();
+        $mail->Host = 'smtp.gmail.com';
+        $mail->SMTPAuth = true;
+        $mail->Username = 'fishnship.fish@gmail.com';
+        $mail->Password = $_ENV['FISHNSHIP_GMAIL_APP_PASSWORD'] ?? '';
+        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port = 587;
+
+        // Sender and recipient
+        $mail->setFrom('your-email@example.com', "Fish 'n Ship");
+        $mail->addAddress($result->email, $result->username);
+
+        // Load the HTML email template
+        $templatePath = __DIR__ . '/mails/orderShippedMail.html';
+        $mailBody = file_get_contents($templatePath);
+
+        if ($mailBody === false) {
+            throw new Exception('Could not load email template');
+        }
+
+        // Replace template placeholders
+        $mailBody = str_replace(
+            ['{{customer_name}}', '{{order_number}}'],
+            [
+                htmlspecialchars($result->username, ENT_QUOTES, 'UTF-8'),
+                htmlspecialchars((string) $result->orderId, ENT_QUOTES, 'UTF-8')
+            ],
+            $mailBody
+        );
+
+        // Email content
+        $mail->isHTML(true);
+        $mail->Subject = "Your Fish 'n Ship order has shipped!";
+        $mail->Body = $mailBody;
+
+        $mail->AltBody = "
+            Good news, {$result->username}!
+
+            Your order has been shipped with DHL.
+
+            Order number: {$result->orderId}
+
+            Thank you for choosing Fish 'n Ship!
+        ";
+
+        // Send email
+        $mail->send();
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'Shipping email sent successfully',
+            'orderId' => $result->orderId,
+            'email' => $result->email
+        ]);
+
+    } catch (\Throwable $error) {
+
+        http_response_code(500);
+
+        echo json_encode([
+            'success' => false,
+            'message' => 'Could not send shipping email',
+            'error' => $error->getMessage()
+        ]);
+    }
 });
