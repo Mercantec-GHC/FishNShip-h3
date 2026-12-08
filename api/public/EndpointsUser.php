@@ -3,9 +3,8 @@
 require_once __DIR__ . '/../../backend/mqtt_publish.php';
 
 use App\Services\DatabaseService;
+use App\Services\EmailService;
 use App\Services\UserService;
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
 
 /** @var DatabaseService $db */
 /** @var \App\Routers\ApiRouter $api */
@@ -16,6 +15,7 @@ $api->addEndpoint('GET', '/ship', function () use ($db) {
     $result = $db->run(
         'SELECT
             fish_orders.orderId,
+            fish_orders.language,
             fish_users.username,
             fish_users.email
         FROM fish_orders
@@ -37,56 +37,17 @@ $api->addEndpoint('GET', '/ship', function () use ($db) {
     }
 
     try {
-        $mail = new PHPMailer(true);
-
-        // SMTP configuration
-        $mail->isSMTP();
-        $mail->Host = 'smtp.gmail.com';
-        $mail->SMTPAuth = true;
-        $mail->Username = 'fishnship.fish@gmail.com';
-        $mail->Password = $_ENV['FISHNSHIP_GMAIL_APP_PASSWORD'] ?? '';
-        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port = 587;
-
-        // Sender and recipient
-        $mail->setFrom('your-email@example.com', "Fish 'n Ship");
-        $mail->addAddress($result->email, $result->username);
-
-        // Load the HTML email template
-        $templatePath = __DIR__ . '/mails/orderShippedMail.html';
-        $mailBody = file_get_contents($templatePath);
-
-        if ($mailBody === false) {
-            throw new Exception('Could not load email template');
-        }
-
-        // Replace template placeholders
-        $mailBody = str_replace(
-            ['{{customer_name}}', '{{order_number}}'],
-            [
-                htmlspecialchars($result->username, ENT_QUOTES, 'UTF-8'),
-                htmlspecialchars((string) $result->orderId, ENT_QUOTES, 'UTF-8')
-            ],
-            $mailBody
+        $emailService = new EmailService();
+        $mailSent = $emailService->sendOrderShipped(
+            $result->email,
+            $result->username,
+            (string) $result->orderId,
+            $result->language ?? 'en'
         );
 
-        // Email content
-        $mail->isHTML(true);
-        $mail->Subject = "Your Fish 'n Ship order has shipped!";
-        $mail->Body = $mailBody;
-
-        $mail->AltBody = "
-            Good news, {$result->username}!
-
-            Your order has been shipped with DHL.
-
-            Order number: {$result->orderId}
-
-            Thank you for choosing Fish 'n Ship!
-        ";
-
-        // Send email
-        $mail->send();
+        if (!$mailSent) {
+            throw new \RuntimeException('PHPMailer could not send the shipping email');
+        }
 
         echo json_encode([
             'success' => true,
@@ -94,7 +55,6 @@ $api->addEndpoint('GET', '/ship', function () use ($db) {
             'orderId' => $result->orderId,
             'email' => $result->email
         ]);
-
     } catch (\Throwable $error) {
 
         http_response_code(500);
@@ -246,12 +206,16 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
 
     $userId = $data['userId'] ?? '';
     $fishes = $data['fishes'] ?? [];
+    $language = strtolower(substr((string) ($data['language'] ?? 'en'), 0, 2));
+    if (!in_array($language, ['en', 'nl', 'da'], true)) {
+        $language = 'en';
+    }
 
     try {
         // Create the order
         $db->run(
-            'INSERT INTO fish_orders (userId) VALUES (?)',
-            [$userId]
+            'INSERT INTO fish_orders (userId, language) VALUES (?, ?)',
+            [$userId, $language]
         );
 
         $orderId = (int) $db->lastInsertId();
@@ -330,54 +294,55 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
         foreach ($items as $item) {
             $quantity = (int) $item->quantity;
             $lineTotal = (float) $item->price * $quantity;
+            if ($language === 'da') {
+                // Match the storefront's current EUR-to-DKK conversion.
+                $lineTotal *= 7.44;
+            }
             $orderTotal += $lineTotal;
+            $quantityLabel = [
+                'en' => 'Quantity',
+                'nl' => 'Aantal',
+                'da' => 'Antal',
+            ][$language];
+            $formattedLineTotal = $language === 'da'
+                ? number_format($lineTotal, 2, ',', '.') . ' kr.'
+                : '€' . number_format($lineTotal, 2);
 
             $itemsRows .= '
             <tr>
                 <td style="padding:12px 0; border-bottom:1px solid #dce7ef;">
                     <strong>' . $escape($item->name) . '</strong><br>
-                    <span>Quantity: ' . $quantity . '</span>
+                    <span>' . $quantityLabel . ': ' . $quantity . '</span>
                 </td>
                 <td align="right" style="padding:12px 0; border-bottom:1px solid #dce7ef;">
-                    €' . number_format($lineTotal, 2) . '
+                    ' . $formattedLineTotal . '
                 </td>
             </tr>';
         }
 
-        $template = file_get_contents(__DIR__ . '/mails/orderPlacedMail.html');
-
-        if ($customer && $template !== false) {
-            $emailBody = strtr($template, [
-                '{{customer_name}}' => $escape($customer->username),
-                '{{order_number}}' => $escape($orderId),
-                '{{order_date}}' => date('Y-m-d'),
-                '{{items_rows}}' => $itemsRows,
-                '{{order_total}}' => '€' . number_format($orderTotal, 2),
-            ]);
+        if ($customer) {
+            try {
+                $emailService = new EmailService();
+                $mailSent = $emailService->sendOrderPlaced(
+                    $customer->email,
+                    $customer->username,
+                    (string) $orderId,
+                    date('Y-m-d'),
+                    $itemsRows,
+                    $language === 'da'
+                        ? number_format($orderTotal, 2, ',', '.') . ' kr.'
+                        : '€' . number_format($orderTotal, 2),
+                    $language
+                );
+            } catch (\Throwable $error) {
+                error_log('Could not send order confirmation email: ' . $error->getMessage());
+            }
+        } else {
+            error_log('Could not load the customer for the order confirmation email.');
         }
 
-        $mail = new PHPMailer();
-
-        $mail->isSMTP();
-        $mail->Host = 'smtp.gmail.com';
-        $mail->SMTPAuth = true;
-        $mail->Username = 'fishnship.fish@gmail.com';
-        $mail->Password = $_ENV['FISHNSHIP_GMAIL_APP_PASSWORD'] ?? '';
-        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port = 587;
-
-        $mail->setFrom('fishnship.fish@gmail.com', "Fish 'n Ship");
-        $mail->addAddress($customer->email, $customer->username);
-        $mail->Subject = 'Your order has been placed';
-        $mail->isHTML(true);
-        $mail->Body = $emailBody;
-        $mail->AltBody = 'Your order #' . $orderId . ' has been placed. '
-            . 'Total: €' . number_format($orderTotal, 2);
-
-        $mailSent = $mail->send();
-
         if (!$mailSent) {
-            error_log('PHPMailer error: ' . $mail->ErrorInfo);
+            error_log('PHPMailer could not send order confirmation email.');
         }
     } else {
         error_log('Could not load the customer or order email template.');
