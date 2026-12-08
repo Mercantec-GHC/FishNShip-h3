@@ -47,7 +47,7 @@ $api->addEndpoint('GET', '/fish/{id}', function($params) use ($db) {
 
 
 $api->addEndpoint('GET', '/orders', function() use ($db) {
-    $orders = $db->run('SELECT orderId, userId, status status FROM fish_orders')->fetchAll();
+    $orders = $db->run('SELECT orderId, userId, status FROM fish_orders')->fetchAll();
 
     if(empty($orders)) {
         http_response_code(404);
@@ -66,7 +66,7 @@ $api->addEndpoint('GET', '/orders', function() use ($db) {
 
 
 $api->addEndpoint('GET', '/orders/{orderId}', function($params) use ($db) {
-    $order = $db->run('SELECT orderId, userId, status status FROM fish_orders WHERE orderId = ?',[$params['orderId']])->fetch();
+    $order = $db->run('SELECT orderId, userId, status FROM fish_orders WHERE orderId = ?',[$params['orderId']])->fetch();
 
     if(!$order) {
         http_response_code(404);
@@ -79,4 +79,35 @@ $api->addEndpoint('GET', '/orders/{orderId}', function($params) use ($db) {
     $order->products = $products;
 
     echo json_encode($order);
+});
+
+
+$api->addEndpoint('POST', '/orders/{orderId}/status', function($params) use ($db) {
+    $data = json_decode(file_get_contents('php://input'), true);
+    $status = $data['status'];
+
+    $statusOptions = ['pending','processing','completed','cancelled'];
+
+    if (!in_array($status, $statusOptions)) {
+        http_response_code(404);
+        echo json_encode(['error' => 'not an eligible status']);
+        return;
+    }
+
+    $existingOrder = $db->run('SELECT orderId FROM fish_orders WHERE orderId = ?',[$params['orderId']])->fetch();
+
+    if (!$existingOrder) {
+        http_response_code(404);
+        echo json_encode(['error' => 'order not found']);
+        return;
+    }
+
+    try {
+        $db->run('UPDATE fish_orders SET status = ? WHERE orderId = ?',[$status, $params['orderId']]);
+
+        echo json_encode(['success' => 'updated status']);
+    } catch (Exception $e) {
+        http_response_code(500);
+        echo json_encode(['error' => 'failed to update status']);
+    }
 });
