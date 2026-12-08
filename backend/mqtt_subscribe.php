@@ -1,3 +1,4 @@
+
 <?php
 
 require __DIR__ . '/vendor/autoload.php';
@@ -28,11 +29,41 @@ $mqtt->subscribe(TOPIC_STATUS, function ($topic, $message) {
         return;
     }
 
-    echo "Order ID: " . $data['orderId'] . "\n";
+    $orderId = $data['orderId'];
+    $fishId = $data['fishId'];
+    $status = $data['status'];
 
-    echo "Fish ID: " . $data['fishId'] . "\n";
+    echo "Order ID: " . $orderId . "\n";
+    echo "Fish ID: " . $fishId . "\n";
+    echo "Status: " . $status . "\n";
 
-    echo "Status: " . $data['status'] . "\n\n";
+    // Send status to the API
+    $url = "http://localhost/FishNShip-h3/api/orders/" . $orderId . "/status";
+
+    $payload = json_encode([
+        'status' => $status
+    ]);
+
+    $ch = curl_init($url);
+
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Content-Type: application/json'
+    ]);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+    $response = curl_exec($ch);
+
+    if ($response === false) {
+        echo "API error: " . curl_error($ch) . "\n";
+    } else {
+        echo "API response: " . $response . "\n";
+    }
+
+    curl_close($ch);
+
+    echo "\n";
 
 }, 0);
 
