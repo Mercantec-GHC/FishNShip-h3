@@ -21,7 +21,7 @@ $api->addEndpoint('GET', '/status', function () {
 $api->addEndpoint('GET', '/fish', function()  use ($db) {
 
     // Get all fish
-    $items = $db->run('SELECT id, name, price, soldOut FROM fish')->fetchAll();
+    $items = $db->run('SELECT id, name, name_nl, name_da, price, soldOut FROM fish')->fetchAll();
     
     if (empty($items)) {
         http_response_code(404);
@@ -34,7 +34,7 @@ $api->addEndpoint('GET', '/fish', function()  use ($db) {
 
 
 $api->addEndpoint('GET', '/fish/{id}', function($params) use ($db) {
-    $item = $db->run('SELECT id, name, price, soldOut FROM fish WHERE id = ?',[$params['id']])->fetch();
+    $item = $db->run('SELECT id, name, name_nl, name_da, price, soldOut FROM fish WHERE id = ?',[$params['id']])->fetch();
 
     if (!$item) {
         http_response_code(404);

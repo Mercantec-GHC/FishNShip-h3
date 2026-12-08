@@ -275,7 +275,7 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
         $customer = $db->run('SELECT username, email FROM fish_users WHERE userId = ?', [$userId])->fetch();
 
         $items = $db->run(
-            'SELECT fish.name, fish.price, fish_order_products.amount AS quantity
+            'SELECT fish.name, fish.name_nl, fish.name_da, fish.price, fish_order_products.amount AS quantity
             FROM fish_order_products
             JOIN fish ON fish.id = fish_order_products.fishId
             WHERE fish_order_products.orderId = ?',
@@ -293,6 +293,9 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
 
         foreach ($items as $item) {
             $quantity = (int) $item->quantity;
+            $itemName = $language === 'nl'
+                ? ($item->name_nl ?: $item->name)
+                : ($language === 'da' ? ($item->name_da ?: $item->name) : $item->name);
             $lineTotal = (float) $item->price * $quantity;
             if ($language === 'da') {
                 // Match the storefront's current EUR-to-DKK conversion.
@@ -311,7 +314,7 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
             $itemsRows .= '
             <tr>
                 <td style="padding:12px 0; border-bottom:1px solid #dce7ef;">
-                    <strong>' . $escape($item->name) . '</strong><br>
+                    <strong>' . $escape($itemName) . '</strong><br>
                     <span>' . $quantityLabel . ': ' . $quantity . '</span>
                 </td>
                 <td align="right" style="padding:12px 0; border-bottom:1px solid #dce7ef;">
