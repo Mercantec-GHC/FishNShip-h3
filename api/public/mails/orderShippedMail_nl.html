@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="nl">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Je bestelling is verzonden</title>
+
+        <style>
+            body {
+                margin: 0;
+                padding: 24px 12px;
+                background-color: #f2f7fb;
+                color: #17324d;
+                font-family: Arial, Helvetica, sans-serif;
+            }
+
+            .email-wrapper {
+                width: 100%;
+                background-color: #f2f7fb;
+            }
+
+            .email-card {
+                width: 100%;
+                max-width: 600px;
+                overflow: hidden;
+                background-color: #ffffff;
+                border-radius: 12px;
+            }
+
+            .email-header {
+                padding: 28px 32px;
+                background-color: #0876b9;
+                color: #ffffff;
+                text-align: center;
+            }
+
+            .email-header h1 {
+                margin: 0;
+                font-size: 26px;
+            }
+
+            .email-header p {
+                margin: 8px 0 0;
+                font-size: 15px;
+            }
+
+            .email-content {
+                padding: 32px;
+            }
+
+            .email-content h2 {
+                margin: 0 0 16px;
+                font-size: 22px;
+            }
+
+            .intro-text {
+                margin: 0 0 24px;
+                font-size: 16px;
+                line-height: 1.5;
+            }
+
+            .order-details {
+                width: 100%;
+                margin-bottom: 24px;
+                border-collapse: collapse;
+            }
+
+            .order-details td {
+                padding: 10px 0;
+            }
+
+            .order-details tr:first-child td {
+                border-bottom: 1px solid #dce7ef;
+            }
+
+            .detail-label {
+                color: #587084;
+            }
+
+            .detail-value {
+                text-align: right;
+                font-weight: bold;
+            }
+
+            .closing-text {
+                margin: 0;
+                color: #587084;
+                font-size: 15px;
+                line-height: 1.5;
+            }
+
+            .email-footer {
+                padding: 20px 32px;
+                background-color: #eaf3f9;
+                color: #587084;
+                font-size: 13px;
+                text-align: center;
+            }
+
+            @media screen and (max-width: 600px) {
+                .email-content {
+                    padding: 24px 20px;
+                }
+
+                .email-header,
+                .email-footer {
+                    padding-right: 20px;
+                    padding-left: 20px;
+                }
+            }
+        </style>
+    </head>
+
+    <body>
+        <table
+            class="email-wrapper"
+            role="presentation"
+            cellspacing="0"
+            cellpadding="0"
+            border="0"
+        >
+            <tr>
+                <td align="center">
+                    <table
+                        class="email-card"
+                        role="presentation"
+                        cellspacing="0"
+                        cellpadding="0"
+                        border="0"
+                    >
+                        <tr>
+                            <td class="email-header">
+                                <h1>Fish ’n Ship</h1>
+                                <p>Verzendbevestiging</p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="email-content">
+                                <h2>Goed nieuws, {{customer_name}}!</h2>
+
+                                <p class="intro-text">
+                                    Je bestelling is verzonden met DHL.
+                                </p>
+
+                                <table
+                                    class="order-details"
+                                    role="presentation"
+                                    cellspacing="0"
+                                    cellpadding="0"
+                                    border="0"
+                                >
+                                    <tr>
+                                        <td class="detail-label">
+                                            Bestelnummer
+                                        </td>
+                                        <td class="detail-value">
+                                            {{order_number}}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td class="detail-label">Vervoerder</td>
+                                        <td class="detail-value">DHL</td>
+                                    </tr>
+                                </table>
+
+                                <p class="closing-text">
+                                    Thank you for choosing Fish ’n Ship. We hope
+                                    dat je veel plezier hebt van je bestelling!
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="email-footer">Fish ’n Ship</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </body>
+</html>

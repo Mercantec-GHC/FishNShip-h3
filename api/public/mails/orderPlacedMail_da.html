@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="da">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Ordre bekræftet</title>
+
+        <style>
+            body {
+                margin: 0;
+                padding: 24px 12px;
+                background-color: #f2f7fb;
+                color: #17324d;
+                font-family: Arial, Helvetica, sans-serif;
+            }
+
+            .email-wrapper {
+                width: 100%;
+                background-color: #f2f7fb;
+            }
+
+            .email-card {
+                width: 100%;
+                max-width: 600px;
+                overflow: hidden;
+                background-color: #ffffff;
+                border-radius: 12px;
+            }
+
+            .email-header {
+                padding: 28px 32px;
+                background-color: #0876b9;
+                color: #ffffff;
+                text-align: center;
+            }
+
+            .email-header h1 {
+                margin: 0;
+                font-size: 26px;
+            }
+
+            .email-header p {
+                margin: 8px 0 0;
+                font-size: 15px;
+            }
+
+            .email-content {
+                padding: 32px;
+            }
+
+            .email-content h2 {
+                margin: 0 0 16px;
+                font-size: 22px;
+            }
+
+            .intro-text {
+                margin: 0 0 24px;
+                font-size: 16px;
+                line-height: 1.5;
+            }
+
+            .order-details,
+            .items-table,
+            .total-table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+
+            .order-details {
+                margin-bottom: 24px;
+            }
+
+            .order-details td,
+            .item-row td,
+            .total-table td {
+                padding: 10px 0;
+            }
+
+            .order-details tr:first-child td {
+                border-bottom: 1px solid #dce7ef;
+            }
+
+            .detail-label {
+                color: #587084;
+            }
+
+            .detail-value {
+                border-bottom: 1px solid #dce7ef;
+                text-align: right;
+            }
+
+            .section-heading {
+                margin: 0 0 12px;
+                font-size: 18px;
+            }
+
+            .item-row td {
+                padding: 12px 0;
+                border-bottom: 1px solid #dce7ef;
+            }
+
+            .item-name {
+                font-weight: bold;
+            }
+
+            .item-quantity {
+                color: #587084;
+            }
+
+            .item-total {
+                text-align: right;
+                white-space: nowrap;
+            }
+
+            .total-table {
+                margin-top: 16px;
+            }
+
+            .total-label,
+            .total-value {
+                padding: 12px 0;
+                font-size: 18px;
+                font-weight: bold;
+            }
+
+            .total-value {
+                color: #0876b9;
+                text-align: right;
+            }
+
+            .closing-text {
+                margin: 24px 0 0;
+                color: #587084;
+                font-size: 15px;
+                line-height: 1.5;
+            }
+
+            .email-footer {
+                padding: 20px 32px;
+                background-color: #eaf3f9;
+                color: #587084;
+                font-size: 13px;
+                text-align: center;
+            }
+
+            @media screen and (max-width: 600px) {
+                .email-content {
+                    padding: 24px 20px;
+                }
+
+                .email-header,
+                .email-footer {
+                    padding-right: 20px;
+                    padding-left: 20px;
+                }
+            }
+        </style>
+    </head>
+
+    <body>
+        <table
+            class="email-wrapper"
+            role="presentation"
+            cellspacing="0"
+            cellpadding="0"
+            border="0"
+        >
+            <tr>
+                <td align="center">
+                    <table
+                        class="email-card"
+                        role="presentation"
+                        cellspacing="0"
+                        cellpadding="0"
+                        border="0"
+                    >
+                        <tr>
+                            <td class="email-header">
+                                <h1>Fish ’n Ship</h1>
+                                <p>Ordrebekræftelse</p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="email-content">
+                                <h2>
+                                    Tak for din bestilling, {{customer_name}}!
+                                </h2>
+
+                                <p class="intro-text">
+                                    Din bestilling er gennemført.
+                                    Here’s a summary for your records.
+                                </p>
+
+                                <table
+                                    class="order-details"
+                                    role="presentation"
+                                    cellspacing="0"
+                                    cellpadding="0"
+                                    border="0"
+                                >
+                                    <tr>
+                                        <td class="detail-label">
+                                            Ordrenummer
+                                        </td>
+                                        <td class="detail-value">
+                                            <strong>{{order_number}}</strong>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td class="detail-label">Bestillingsdato</td>
+                                        <td class="detail-value">
+                                            {{order_date}}
+                                        </td>
+                                    </tr>
+                                </table>
+
+                                <h3 class="section-heading">Dine varer</h3>
+
+                                <table
+                                    class="items-table"
+                                    role="presentation"
+                                    cellspacing="0"
+                                    cellpadding="0"
+                                    border="0"
+                                >
+                                    {{items_rows}}
+                                </table>
+
+                                <table
+                                    class="total-table"
+                                    role="presentation"
+                                    cellspacing="0"
+                                    cellpadding="0"
+                                    border="0"
+                                >
+                                    <tr>
+                                        <td class="total-label">I alt</td>
+                                        <td class="total-value">
+                                            {{order_total}}
+                                        </td>
+                                    </tr>
+                                </table>
+
+                                <p class="closing-text">
+                                    Hvis du har spørgsmål til din bestilling,
+                                    er du velkommen til at kontakte vores team.
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="email-footer">
+                                Thank you for choosing Fish ’n Ship.
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </body>
+</html>
