@@ -32,6 +32,7 @@ $api->addEndpoint('GET', '/fish', function()  use ($db) {
     echo json_encode(['fish' => $items]);
 }, 'Gets all fishes from database');
 
+
 $api->addEndpoint('GET', '/fish/{id}', function($params) use ($db) {
     $item = $db->run('SELECT id, name, price, soldOut FROM fish WHERE id = ?',[$params['id']])->fetch();
 
@@ -43,3 +44,39 @@ $api->addEndpoint('GET', '/fish/{id}', function($params) use ($db) {
 
     echo json_encode(['fish' => $item]);
 }, 'Gets fish by id from database');
+
+
+$api->addEndpoint('GET', '/orders', function() use ($db) {
+    $orders = $db->run('SELECT orderId, userId, status status FROM fish_orders')->fetchAll();
+
+    if(empty($orders)) {
+        http_response_code(404);
+        echo json_encode(['error' => 'No items found']);
+        return;
+    }
+
+    foreach($orders as $order) {
+        $products = $db->run('SELECT id, orderId, fishId, amount FROM fish_order_products WHERE orderId = ?',[$order->orderId])->fetchAll();
+
+        $order->products = $products;
+    }
+
+    echo json_encode($orders);
+});
+
+
+$api->addEndpoint('GET', '/orders/{orderId}', function($params) use ($db) {
+    $order = $db->run('SELECT orderId, userId, status status FROM fish_orders WHERE orderId = ?',[$params['orderId']])->fetch();
+
+    if(!$order) {
+        http_response_code(404);
+        echo json_encode(['error' => 'item not found']);
+        return;
+    }
+
+    $products = $db->run('SELECT id, orderId, fishId, amount FROM fish_order_products WHERE orderId = ?',[$params['orderId']])->fetchAll();
+
+    $order->products = $products;
+
+    echo json_encode($order);
+});
