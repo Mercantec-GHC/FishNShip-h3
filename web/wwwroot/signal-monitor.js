@@ -149,6 +149,7 @@ export function createSignalMonitor({ onLines } = {}) {
       link.reading = read(link);
       waitForFrame(link);
       update('waiting', 'Waiting for signals from Arduino…');
+      if (port.writable) void writeLine(link, 'TELEMETRY ON').catch(() => {});
     } catch (error) {
       if (opened) await port.close().catch(() => {});
       if (error.name === 'NotFoundError' || currentAttempt.cancelled) {

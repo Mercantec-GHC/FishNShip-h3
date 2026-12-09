@@ -1,4 +1,4 @@
-import { finishUpload, prepareUpload } from './app.js?v=serial-mqtt-focus';
+import { finishUpload, prepareUpload } from './app.js?v=telemetry-request';
 import { createArduinoEditor } from './vendor/arduino-editor.js';
 
 const editorHost = document.querySelector('#sketch');

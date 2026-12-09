@@ -1,5 +1,5 @@
 import { mountSignalPanel } from './three/panel.js';
-import { createSignalMonitor } from './signal-monitor.js?v=warehouse-machine';
+import { createSignalMonitor } from './signal-monitor.js?v=telemetry-request';
 import { createSerialConsole } from './serial-console.js?v=mqtt-focus';
 import { mountWarehouseMachine } from './warehouse-machine.js';
 const chooseButtons = document.querySelectorAll('[data-usb="choose"]');
