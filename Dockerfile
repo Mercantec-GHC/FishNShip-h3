@@ -14,7 +14,7 @@ ENV ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
 RUN arduino-cli core update-index \
     && arduino-cli lib update-index \
     && arduino-cli core install arduino:mbed_portenta@4.6.0 \
-    && arduino-cli lib install --no-deps ArduinoRS485@1.1.1 Arduino_PortentaMachineControl@1.0.5
+    && arduino-cli lib install --no-deps ArduinoRS485@1.1.1 Arduino_PortentaMachineControl@1.0.5 ArduinoJson@7.4.3 PubSubClient@2.8
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

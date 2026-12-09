@@ -43,6 +43,10 @@ button:disabled { cursor: default; }
 .mqtt-table th { position: sticky; top: 0; }
 .mqtt-table td { white-space: nowrap; }
 .mqtt-table[hidden], .mqtt-empty[hidden] { display: none; }
+.mqtt-command-form { padding: 0 20px 16px; }
+.mqtt-command-form fieldset { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0; margin: 0; border: 0; }
+.mqtt-command-form input { width: 4.5rem; min-height: 44px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.mqtt-command-form p { margin-top: 6px; }
 
 .inputs table { border-collapse: collapse; width: 100%; text-align: left; font-size: .875rem; font-variant-numeric: tabular-nums; }
 .inputs th, .inputs td { padding: 4px 12px; border-top: 1px solid var(--line); height: 34px; }

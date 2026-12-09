@@ -26,6 +26,11 @@ app.MapGet("/api/warehouse/mqtt", (HttpContext context, WarehouseMqttMonitor mon
     return monitor.GetSnapshot();
 });
 
+app.MapPost("/api/warehouse/mqtt/command", (HttpContext context, WarehouseCommand request, WarehouseMqttMonitor monitor) =>
+    IsLocalEditor(context)
+        ? PublishWarehouseCommand(request, monitor, context.RequestAborted)
+        : Task.FromResult(Results.StatusCode(403)));
+
 var firmware = app.MapGroup("/api/firmware");
 firmware.MapGet("/sketch", (FirmwareWorkspace workspace) => Results.Ok(workspace.ReadSketch()));
 firmware.MapPost("/sketch", (HttpContext context, SketchEdit edit, FirmwareWorkspace workspace) =>
@@ -60,6 +65,10 @@ firmware.MapPost("/bridge-key", (HttpContext context, FirmwareWorkspace workspac
 });
 
 var bridge = app.MapGroup("/api/usb").RequireCors("HostedUpload");
+bridge.MapPost("/warehouse-command", (HttpContext context, WarehouseCommand request, WarehouseMqttMonitor monitor, FirmwareWorkspace workspace) =>
+    IsPaired(context, workspace)
+        ? PublishWarehouseCommand(request, monitor, context.RequestAborted)
+        : Task.FromResult(Results.StatusCode(403)));
 bridge.MapPost("/ports", async (HttpContext context, FirmwareWorkspace workspace) =>
     IsPaired(context, workspace) ? await workspace.ListPorts(context.RequestAborted) : Results.StatusCode(403));
 bridge.MapPost("/compile", async (HttpContext context, SketchEdit edit, FirmwareWorkspace workspace) =>
@@ -74,6 +83,25 @@ bridge.MapPost("/upload", async (HttpContext context, SketchEdit edit, FirmwareW
 });
 
 app.Run(app.Configuration["urls"] ?? "http://localhost:5080");
+
+static async Task<IResult> PublishWarehouseCommand(WarehouseCommand request, WarehouseMqttMonitor monitor, CancellationToken cancellationToken)
+{
+    if (request.Action is not ("status" or "simulate" or "cancel") ||
+        (request.Action == "simulate" ? request.FishCount is not (>= 1 and <= 10) : request.FishCount is not null))
+        return Results.BadRequest(new { message = "Unknown command or invalid fish count." });
+
+    var id = Guid.NewGuid().ToString("N");
+    try
+    {
+        return await monitor.PublishCommand(id, request, cancellationToken)
+            ? Results.Accepted(value: new { id })
+            : Results.Json(new { message = "The MQTT broker is disconnected or did not accept the command." }, statusCode: 503);
+    }
+    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+    {
+        return Results.Json(new { message = "The broker did not confirm delivery in time." }, statusCode: 503);
+    }
+}
 
 bool IsPaired(HttpContext context, FirmwareWorkspace workspace)
 {
@@ -91,3 +119,5 @@ static bool IsLoopback(HttpContext context) =>
     context.Connection.RemoteIpAddress is { } address && IPAddress.IsLoopback(address) &&
     (string.Equals(context.Request.Host.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
      IPAddress.TryParse(context.Request.Host.Host.Trim('[', ']'), out var hostAddress) && IPAddress.IsLoopback(hostAddress));
+
+internal sealed record WarehouseCommand(string Action, int? FishCount);

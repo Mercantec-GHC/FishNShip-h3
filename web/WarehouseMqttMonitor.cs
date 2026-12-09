@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MQTTnet;
 using MQTTnet.Formatter;
+using MQTTnet.Protocol;
 
 internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger<WarehouseMqttMonitor> logger)
     : BackgroundService
@@ -8,17 +9,41 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
     private const string OrderTopic = "fishnship/warehouse/order";
     private const string StatusTopic = "fishnship/warehouse/status";
     private const string ControllerTopic = "fishnship/warehouse";
+    private const string CommandTopic = "fishnship/warehouse/diagnostics/command";
+    private const string ReplyTopic = "fishnship/warehouse/diagnostics/reply";
+    private const string PresenceTopic = "fishnship/warehouse/diagnostics/presence";
     private const int HistoryLimit = 25;
 
     private readonly object gate = new();
     private readonly Queue<WarehouseEvent> events = new();
     private string connection = "disabled";
     private WarehouseEvent? controller;
+    private IMqttClient? publisher;
 
     public WarehouseSnapshot GetSnapshot()
     {
         lock (gate)
             return new(connection, controller, events.Reverse().ToArray());
+    }
+
+    public async Task<bool> PublishCommand(string id, WarehouseCommand command, CancellationToken cancellationToken)
+    {
+        IMqttClient? client;
+        lock (gate) client = publisher;
+        if (client is null || !client.IsConnected)
+            return false;
+
+        var payload = JsonSerializer.Serialize(new { id, action = command.Action, fishCount = command.FishCount });
+        var message = new MqttApplicationMessageBuilder()
+            .WithTopic(CommandTopic)
+            .WithPayload(payload)
+            .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce)
+            .Build();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(4));
+        try { return (await client.PublishAsync(message, timeout.Token)).IsSuccess; }
+        catch (MQTTnet.Exceptions.MqttCommunicationException) { return false; }
+        catch (ObjectDisposedException) { return false; }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -60,6 +85,8 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
             .WithTopicFilter(OrderTopic)
             .WithTopicFilter(StatusTopic)
             .WithTopicFilter(ControllerTopic)
+            .WithTopicFilter(ReplyTopic)
+            .WithTopicFilter(PresenceTopic)
             .Build();
 
         while (!stoppingToken.IsCancellationRequested)
@@ -74,10 +101,14 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
                     throw new InvalidOperationException($"Connection rejected ({result.ResultCode}).");
 
                 var subscribed = await client.SubscribeAsync(subscriptions, timeout.Token);
-                if (subscribed.Items.Count != 3 || subscribed.Items.Any(item => (int)item.ResultCode >= 128))
+                if (subscribed.Items.Count != 5 || subscribed.Items.Any(item => (int)item.ResultCode >= 128))
                     throw new InvalidOperationException("Broker rejected a warehouse subscription.");
 
-                SetConnection("connected");
+                lock (gate)
+                {
+                    connection = "connected";
+                    publisher = client;
+                }
                 logger.LogInformation("MQTT warehouse subscriptions are active.");
                 while (client.IsConnected)
                     await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
@@ -107,7 +138,10 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
         {
             connection = value;
             if (value == "disconnected")
+            {
                 controller = null;
+                publisher = null;
+            }
         }
     }
 
@@ -117,20 +151,23 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
             return null;
 
         var receivedAt = DateTimeOffset.UtcNow;
-        if (message.Topic is StatusTopic or ControllerTopic)
+        if (message.Topic is StatusTopic or ControllerTopic or PresenceTopic)
         {
             var payload = message.ConvertPayloadToString().Trim().ToLowerInvariant();
             if (payload is "online" or "offline")
                 return new("controller", null, null, payload, receivedAt, message.Retain);
         }
 
-        if (message.Topic is not (OrderTopic or StatusTopic))
+        if (message.Topic is not (OrderTopic or StatusTopic or ReplyTopic))
             return null;
 
         try
         {
             using var document = JsonDocument.Parse(message.Payload, new JsonDocumentOptions { MaxDepth = 8 });
             var body = document.RootElement;
+            if (message.Topic == ReplyTopic)
+                return ParseReply(body, receivedAt);
+
             if (body.ValueKind != JsonValueKind.Object ||
                 !body.TryGetProperty("orderId", out var id) ||
                 id.ValueKind != JsonValueKind.Number || !id.TryGetInt32(out var orderId) || orderId <= 0)
@@ -155,10 +192,24 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
 
         return null;
     }
+
+    private static WarehouseEvent? ParseReply(JsonElement body, DateTimeOffset receivedAt)
+    {
+        if (body.ValueKind != JsonValueKind.Object ||
+            !body.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String ||
+            !Guid.TryParseExact(id.GetString(), "N", out _) ||
+            !body.TryGetProperty("status", out var state) || state.ValueKind != JsonValueKind.String)
+            return null;
+
+        var status = state.GetString();
+        return status is "ready" or "busy" or "accepted" or "simulated" or "cancelling" or "cancelled" or "idle"
+            ? new("diagnostic", null, null, status, receivedAt, false, id.GetString())
+            : null;
+    }
 }
 
 internal sealed record WarehouseEvent(
-    string Kind, int? OrderId, int? FishCount, string Status, DateTimeOffset ReceivedAt, bool Retained);
+    string Kind, int? OrderId, int? FishCount, string Status, DateTimeOffset ReceivedAt, bool Retained, string? CommandId = null);
 
 internal sealed record WarehouseSnapshot(
     string Connection, WarehouseEvent? Controller, WarehouseEvent[] Events);

@@ -7,7 +7,7 @@
 #if __has_include("secret.h")
 #include "secret.h"
 #else
-const char* mqttServer = "";
+const char* mqttServer = "138.199.155.78";
 const int mqttPort = 1883;
 #endif
 
@@ -16,6 +16,9 @@ const int mqttPort = 1883;
 #endif
 
 constexpr char orderTopic[] = "fishnship/warehouse/order";
+constexpr char commandTopic[] = "fishnship/warehouse/diagnostics/command";
+constexpr char replyTopic[] = "fishnship/warehouse/diagnostics/reply";
+constexpr char presenceTopic[] = "fishnship/warehouse/diagnostics/presence";
 constexpr unsigned long reconnectInterval = 5000;
 constexpr unsigned long heartbeatInterval = 15000;
 constexpr unsigned int maxFishCount = 100;
@@ -28,6 +31,9 @@ unsigned long lastHeartbeat;
 bool ethernetReady = false;
 bool hasOrder = false;
 bool busy = false;
+bool cancelSimulation = false;
+char simulationCommandId[33] = {};
+char lastCommandId[33] = {};
 int orderId;
 unsigned int fishCount;
 
@@ -59,7 +65,7 @@ const MotionStep returnToStorage[] = {
   {"Horizontal back", 3, 2500, "DI0 horizontal home", DIN_READ_CH_PIN_00},
 };
 
-void simulateStep(const MotionStep& step);
+bool simulateStep(const MotionStep& step);
 
 void logPrefix(const char* component) {
   Serial.print('[');
@@ -69,7 +75,51 @@ void logPrefix(const char* component) {
   Serial.print("] ");
 }
 
+void replyToCommand(const char* id, const char* status) {
+  char payload[96];
+  snprintf(payload, sizeof(payload), "{\"id\":\"%s\",\"status\":\"%s\"}", id, status);
+  const bool sent = mqttClient.publish(replyTopic, payload);
+  logPrefix("COMMAND");
+  Serial.print(status);
+  Serial.println(sent ? " | reply sent" : " | could not send reply");
+}
+
+void handleCommand(byte* payload, unsigned int length) {
+  JsonDocument command;
+  if (length > 256 || deserializeJson(command, payload, length)) return;
+
+  const char* id = command["id"] | "";
+  const char* action = command["action"] | "";
+  if (strlen(id) != 32 || strspn(id, "0123456789abcdef") != 32 || strcmp(id, lastCommandId) == 0) return;
+  strcpy(lastCommandId, id);
+
+  if (strcmp(action, "status") == 0) {
+    replyToCommand(id, busy || hasOrder ? "busy" : "ready");
+  } else if (strcmp(action, "cancel") == 0) {
+    cancelSimulation = busy || hasOrder;
+    replyToCommand(id, cancelSimulation ? "cancelling" : "idle");
+  } else if (strcmp(action, "simulate") == 0) {
+    if (busy || hasOrder) {
+      replyToCommand(id, "busy");
+      return;
+    }
+
+    const int count = command["fishCount"] | 0;
+    if (count < 1 || count > 10) return;
+
+    strcpy(simulationCommandId, id);
+    orderId = 0;
+    fishCount = count;
+    hasOrder = true;
+    replyToCommand(id, "accepted");
+  }
+}
+
 void onMessage(char* topic, byte* payload, unsigned int length) {
+  if (strcmp(topic, commandTopic) == 0) {
+    handleCommand(payload, length);
+    return;
+  }
   if (strcmp(topic, orderTopic) != 0) return;
 
   logPrefix("MQTT");
@@ -110,9 +160,10 @@ void connectMqtt() {
   Serial.println("Connecting to broker...");
 
 #ifdef FISHNSHIP_MQTT_USERNAME
-  const bool connected = mqttClient.connect(clientId, FISHNSHIP_MQTT_USERNAME, FISHNSHIP_MQTT_PASSWORD);
+  const bool connected = mqttClient.connect(clientId, FISHNSHIP_MQTT_USERNAME, FISHNSHIP_MQTT_PASSWORD,
+                                             presenceTopic, 0, true, "offline");
 #else
-  const bool connected = mqttClient.connect(clientId);
+  const bool connected = mqttClient.connect(clientId, presenceTopic, 0, true, "offline");
 #endif
 
   if (!connected) {
@@ -123,24 +174,28 @@ void connectMqtt() {
   }
 
   logPrefix("MQTT");
-  if (mqttClient.subscribe(orderTopic)) {
-    Serial.print("Subscribed to ");
-    Serial.println(orderTopic);
+  if (mqttClient.subscribe(orderTopic) && mqttClient.subscribe(commandTopic, 1)) {
+    Serial.println("Subscribed to warehouse orders and diagnostics commands.");
+    if (!mqttClient.publish(presenceTopic, "online", true)) {
+      logPrefix("MQTT");
+      Serial.println("Could not publish online status.");
+    }
   } else {
     Serial.println("Subscribe failed. Reconnecting on the next attempt.");
     mqttClient.disconnect();
   }
 }
 
-void waitWhilePollingMqtt(unsigned long durationMs) {
+bool waitWhilePollingMqtt(unsigned long durationMs) {
   const unsigned long started = millis();
   while (millis() - started < durationMs) {
-    mqttClient.loop();
+    if (!mqttClient.loop() || cancelSimulation) return false;
     delay(10);
   }
+  return true;
 }
 
-void simulateStep(const MotionStep& step) {
+bool simulateStep(const MotionStep& step) {
   logPrefix("MOTION");
   Serial.print(step.name);
   Serial.print(" | requested DO");
@@ -149,28 +204,24 @@ void simulateStep(const MotionStep& step) {
   Serial.print(step.durationMs);
   Serial.println(step.output > 7 ? " ms | unmapped output | simulated" : " ms | simulated");
 
-  waitWhilePollingMqtt(step.durationMs);
+  if (!waitWhilePollingMqtt(step.durationMs)) return false;
   if (step.inputName) {
     logPrefix("INPUT");
     Serial.print(step.inputName);
     Serial.print(" at end of simulated step: ");
     Serial.println(MachineControl_DigitalInputs.read(step.inputPin) ? "HIGH" : "LOW");
   }
+  return true;
 }
 
-void simulateOrder() {
-  hasOrder = false;
-  busy = true;
-  logPrefix("ORDER");
-  Serial.print("Starting test order ");
-  Serial.print(orderId);
-  Serial.print(" | fish count ");
-  Serial.println(fishCount);
-
-  for (const MotionStep& step : moveToConveyor) simulateStep(step);
+bool runSimulation() {
+  if (cancelSimulation) return false;
+  for (const MotionStep& step : moveToConveyor) {
+    if (!simulateStep(step)) return false;
+  }
 
   if (MachineControl_DigitalInputs.read(DIN_READ_CH_PIN_01)) {
-    simulateStep({"Conveyor forward (DI1 high)", 0, 1000});
+    if (!simulateStep({"Conveyor forward (DI1 high)", 0, 1000})) return false;
   } else {
     logPrefix("INPUT");
     Serial.println("DI1 low. Conveyor forward skipped.");
@@ -182,21 +233,39 @@ void simulateOrder() {
     Serial.print(fish + 1);
     Serial.print('/');
     Serial.println(fishCount);
-    waitWhilePollingMqtt(1000);
+    if (!waitWhilePollingMqtt(1000)) return false;
   }
 
   if (MachineControl_DigitalInputs.read(DIN_READ_CH_PIN_02)) {
-    simulateStep({"Conveyor reverse (DI2 high)", 1, 1000});
+    if (!simulateStep({"Conveyor reverse (DI2 high)", 1, 1000})) return false;
   } else {
     logPrefix("INPUT");
     Serial.println("DI2 low. Conveyor reverse skipped.");
   }
 
-  for (const MotionStep& step : returnToStorage) simulateStep(step);
+  for (const MotionStep& step : returnToStorage) {
+    if (!simulateStep(step)) return false;
+  }
+  return true;
+}
 
+void simulateOrder() {
+  hasOrder = false;
+  busy = true;
   logPrefix("ORDER");
-  Serial.print("Simulation complete. No order status sent. Order ");
-  Serial.println(orderId);
+  Serial.print("Starting simulation | order ");
+  Serial.print(orderId);
+  Serial.print(" | fish count ");
+  Serial.println(fishCount);
+
+  const bool completed = runSimulation();
+  if (simulationCommandId[0]) {
+    replyToCommand(simulationCommandId, completed ? "simulated" : "cancelled");
+    simulationCommandId[0] = '\0';
+  }
+  logPrefix("ORDER");
+  Serial.println(completed ? "Simulation complete." : "Simulation stopped.");
+  cancelSimulation = false;
   busy = false;
 }
 
