@@ -7,7 +7,7 @@ using MQTTnet.Protocol;
 internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger<WarehouseMqttMonitor> logger)
     : BackgroundService
 {
-    private const string OrderTopic = "fishnship/warehouse/order";
+    public const string OrderTopic = "fishnship/warehouse/order";
     private const string StatusTopic = "fishnship/warehouse/status";
     private const string ControllerTopic = "fishnship/warehouse";
     public const string EventTopicPrefix = "fishnship/events/";

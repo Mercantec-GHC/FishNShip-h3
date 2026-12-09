@@ -50,6 +50,10 @@ button:disabled { cursor: default; }
 .mqtt-event-form input, .mqtt-event-form textarea { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: .875rem var(--mono); }
 .mqtt-event-form textarea { width: 100%; resize: vertical; }
 .mqtt-event-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.mqtt-device-test { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0 20px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.mqtt-device-test h3 { margin: 0; font-size: .9rem; }
+.mqtt-device-test a { text-decoration: none; display: inline-flex; align-items: center; }
+.mqtt-device-test a[hidden], .mqtt-device-test button[hidden] { display: none; }
 .mqtt-table td:nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
 
 .inputs table { border-collapse: collapse; width: 100%; text-align: left; font-size: .875rem; font-variant-numeric: tabular-nums; }
@@ -98,6 +102,24 @@ button:disabled { cursor: default; }
 #sketch:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .console { height: 148px; white-space: pre-wrap; overflow-wrap: anywhere; }
 #build-log { height: 202px; }
+.serial-heading { align-items: center; flex-wrap: wrap; }
+.serial-actions, .serial-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.serial-filters { margin: 0 0 8px; color: var(--muted); font-size: .875rem; }
+.serial-filters label { display: inline-flex; align-items: center; gap: 5px; }
+.serial-filters input { accent-color: var(--blue); }
+.serial-log { height: clamp(240px, 42vh, 480px); min-height: 180px; resize: vertical; padding: 0; font-size: .8125rem; }
+.serial-empty { padding: 12px; color: var(--machine-muted); }
+.serial-line { display: grid; grid-template-columns: 12ch 9ch minmax(0, 1fr); gap: 10px; padding: 5px 12px; border-bottom: 1px solid var(--machine-grid); }
+.serial-time { color: var(--machine-muted); }
+.serial-tag { color: var(--code-type); font-weight: 650; }
+.serial-line[data-kind="order"] .serial-tag, .serial-line[data-kind="motion"] .serial-tag { color: var(--code-keyword); }
+.serial-line[data-kind="problem"] { box-shadow: inset 3px 0 #ffae91; }
+.serial-line[data-kind="problem"] .serial-tag { color: #ffae91; }
+.serial-line[data-kind="raw"] .serial-message { grid-column: 1 / -1; grid-row: 1; }
+#serial-dialog { width: min(96vw, 1440px); height: min(91dvh, 1050px); max-width: none; max-height: none; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+#serial-dialog::backdrop { background: rgb(12 22 40 / .72); }
+#serial-dialog[open] .serial-panel { display: flex; flex-direction: column; height: 100%; }
+#serial-dialog .serial-log { flex: 1; min-height: 0; resize: none; }
 
 @media (max-width: 950px) { .shell { width: calc(100% - 40px); } .workbench { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 540px) {
@@ -106,5 +128,8 @@ button:disabled { cursor: default; }
   .connection { justify-items: start; }
   .connection span { text-align: left; }
   .section-heading { min-height: auto; flex-wrap: wrap; }
+  .serial-line { grid-template-columns: 12ch minmax(0, 1fr); gap: 2px 8px; padding: 5px 8px; }
+  .serial-line:not([data-kind="raw"]) .serial-message { grid-column: 1 / -1; }
+  #serial-dialog { padding: 12px; }
 }
 @media (max-width: 760px) { .firmware-body { grid-template-columns: minmax(0, 1fr); padding: 16px; } }

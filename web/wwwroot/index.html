@@ -6,9 +6,9 @@
   <meta name="description" content="FishNShip tools for editing Arduino sketches, compiling firmware and monitoring Portenta signals over USB.">
   <title>FishNShip · Arduino tools</title>
   <link rel="stylesheet" href="/monitor.css">
-  <link rel="stylesheet" href="/styles.css?v=mqtt-events">
-  <script type="module" src="/warehouse-mqtt.js?v=mqtt-events"></script>
-  <script type="module" src="/firmware.js?v=firmware-package"></script>
+  <link rel="stylesheet" href="/styles.css?v=serial-panel">
+  <script type="module" src="/warehouse-mqtt.js?v=dummy-events"></script>
+  <script type="module" src="/firmware.js?v=serial-panel"></script>
 </head>
 <body>
   <header class="topbar">
@@ -55,9 +55,20 @@
         <textarea id="mqtt-event-payload" rows="4" maxlength="4096" required spellcheck="false">{}</textarea>
         <div class="mqtt-event-actions">
           <button type="submit" class="button button-primary" id="mqtt-send-event" disabled>Send event</button>
+          <button type="button" class="button" id="mqtt-dummy-order">Load dummy order</button>
+          <button type="button" class="button" id="mqtt-dummy-status">Load dummy status</button>
           <p id="mqtt-event-status" class="subtle" role="status"></p>
         </div>
       </form>
+      <div class="mqtt-device-test" id="mqtt-device-test">
+        <div>
+          <h3>Device test order</h3>
+          <p class="subtle">Order 900001 · 3 fish · <code>fishnship/warehouse/order</code></p>
+        </div>
+        <button type="button" class="button" id="mqtt-send-test-order" hidden disabled>Send dummy order to device</button>
+        <a class="button" id="mqtt-local-test" href="http://localhost:5080/#mqtt-device-test">Open local device test</a>
+        <p id="mqtt-test-status" class="subtle" role="status"></p>
+      </div>
       <p class="mqtt-empty subtle" id="mqtt-empty">Waiting for warehouse events…</p>
       <div class="mqtt-table" id="mqtt-table" hidden>
         <table aria-label="Recent warehouse events">
@@ -127,9 +138,13 @@
           <pre id="build-log" class="console" aria-labelledby="build-log-label" tabindex="0">Compiler output will appear here.</pre>
         </div>
         <div class="serial-panel" id="serial">
-          <div class="console-label">
+          <div class="console-label serial-heading">
             <h3 id="serial-log-label">Serial Monitor <span>115200 baud</span></h3>
-            <button type="button" id="clear-serial" class="button">Clear log</button>
+            <div class="serial-actions">
+              <button type="button" id="copy-serial" class="button" disabled>Copy log</button>
+              <button type="button" id="clear-serial" class="button" disabled>Clear log</button>
+              <button type="button" id="expand-serial" class="button button-primary" aria-haspopup="dialog">Expand</button>
+            </div>
           </div>
           <div class="serial-toolbar">
             <div class="usb-actions" role="group" aria-label="Serial Monitor USB">
@@ -139,8 +154,16 @@
             </div>
             <span id="monitor-status" class="subtle">No Arduino connected</span>
           </div>
-          <pre id="serial-log" class="console" aria-labelledby="serial-log-label" tabindex="0">Click Select Arduino to read the serial output from the sketch.</pre>
+          <div class="serial-filters">
+            <label><input id="serial-hide-heartbeats" type="checkbox" checked> Hide heartbeat</label>
+            <label><input id="serial-follow" type="checkbox" checked> Follow latest</label>
+            <span id="serial-count" class="subtle">0 lines</span>
+          </div>
+          <div id="serial-log" class="console serial-log" role="region" aria-labelledby="serial-log-label" tabindex="0">
+            <p class="serial-empty">Select Arduino to see the serial output.</p>
+          </div>
         </div>
+        <dialog id="serial-dialog" aria-labelledby="serial-log-label"></dialog>
       </div>
     </section>
 

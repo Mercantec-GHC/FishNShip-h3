@@ -7,7 +7,12 @@ const eventName = document.querySelector('#mqtt-event-name');
 const payload = document.querySelector('#mqtt-event-payload');
 const send = document.querySelector('#mqtt-send-event');
 const sendStatus = document.querySelector('#mqtt-event-status');
+const deviceTest = document.querySelector('#mqtt-send-test-order');
+const deviceTestStatus = document.querySelector('#mqtt-test-status');
+const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const time = new Intl.DateTimeFormat(document.documentElement.lang, { timeStyle: 'medium' });
+deviceTest.hidden = !local;
+document.querySelector('#mqtt-local-test').hidden = local;
 
 const connectionLabels = {
   disabled: 'Monitor disabled',
@@ -34,7 +39,47 @@ let sending = false;
 
 function renderControls() {
   send.disabled = !connected || sending;
+  deviceTest.disabled = !local || !connected || sending;
 }
+
+function loadSample(name, sample) {
+  eventName.value = name;
+  payload.value = JSON.stringify(sample, null, 2);
+  sendStatus.textContent = '';
+  payload.focus();
+}
+
+document.querySelector('#mqtt-dummy-order').addEventListener('click', () =>
+  loadSample('dummy-order', { orderId: 900001, fishId: [4, 4, 8] }));
+document.querySelector('#mqtt-dummy-status').addEventListener('click', () =>
+  loadSample('dummy-status', { orderId: 900001, status: 'processing' }));
+
+async function publish(path, body, status) {
+  sending = true;
+  renderControls();
+  status.textContent = 'Sending…';
+  try {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(6000),
+      body: JSON.stringify(body),
+    });
+    if (response.status === 429) throw new Error('Event limit reached. Try again in a minute.');
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message ?? `Could not send (HTTP ${response.status}).`);
+    status.textContent = `Broker accepted ${data.topic}.`;
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    sending = false;
+    renderControls();
+  }
+}
+
+deviceTest.addEventListener('click', () => {
+  if (!deviceTest.disabled) publish('/api/warehouse/mqtt/test-order', {}, deviceTestStatus);
+});
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -47,26 +92,7 @@ form.addEventListener('submit', async event => {
     return;
   }
 
-  sending = true;
-  renderControls();
-  sendStatus.textContent = 'Sending event…';
-  try {
-    const response = await fetch('/api/warehouse/mqtt/events', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(6000),
-      body: JSON.stringify({ name: eventName.value, payload: payload.value }),
-    });
-    if (response.status === 429) throw new Error('Event limit reached. Try again in a minute.');
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message ?? `Could not send the event (HTTP ${response.status}).`);
-    sendStatus.textContent = `Broker accepted ${data.topic}.`;
-  } catch (error) {
-    sendStatus.textContent = error.message;
-  } finally {
-    sending = false;
-    renderControls();
-  }
+  await publish('/api/warehouse/mqtt/events', { name: eventName.value, payload: payload.value }, sendStatus);
 });
 
 function showConnection(label, connected) {

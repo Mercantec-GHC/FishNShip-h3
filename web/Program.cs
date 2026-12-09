@@ -46,6 +46,15 @@ app.MapPost("/api/warehouse/mqtt/events", (HttpContext context, WarehouseEventDr
         : Task.FromResult(Results.StatusCode(403)))
     .RequireRateLimiting("warehouse-events");
 
+app.MapPost("/api/warehouse/mqtt/test-order", (HttpContext context, WarehouseMqttMonitor monitor) =>
+{
+    if (!IsLoopback(context) || context.Request.Headers.Origin != $"http://{context.Request.Host.Value}")
+        return Task.FromResult(Results.StatusCode(403));
+
+    return PublishMqttMessage(WarehouseMqttMonitor.OrderTopic,
+        """{"orderId":900001,"fishId":[4,4,8]}""", monitor, context.RequestAborted);
+}).RequireRateLimiting("warehouse-events");
+
 var firmware = app.MapGroup("/api/firmware");
 firmware.MapGet("/sketch", (FirmwareWorkspace workspace) => Results.Ok(workspace.ReadSketch()));
 firmware.MapPost("/sketch", (HttpContext context, SketchEdit edit, FirmwareWorkspace workspace) =>
@@ -114,10 +123,15 @@ static async Task<IResult> PublishWarehouseEvent(WarehouseEventDraft request, Wa
     try { using var parsed = JsonDocument.Parse(request.Payload); }
     catch (JsonException) { return Results.BadRequest(new { message = "Enter valid JSON." }); }
 
-    var topic = WarehouseMqttMonitor.EventTopicPrefix + request.Name;
+    return await PublishMqttMessage(WarehouseMqttMonitor.EventTopicPrefix + request.Name, request.Payload,
+        monitor, cancellationToken);
+}
+
+static async Task<IResult> PublishMqttMessage(string topic, string payload, WarehouseMqttMonitor monitor, CancellationToken cancellationToken)
+{
     try
     {
-        return await monitor.PublishEvent(topic, request.Payload, cancellationToken)
+        return await monitor.PublishEvent(topic, payload, cancellationToken)
             ? Results.Ok(new { topic })
             : Results.Json(new { message = "The MQTT broker is disconnected or did not accept the event." }, statusCode: 503);
     }
