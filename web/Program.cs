@@ -48,12 +48,18 @@ app.MapPost("/api/warehouse/mqtt/events", (HttpContext context, WarehouseEventDr
 
 app.MapPost("/api/warehouse/mqtt/test-order", (HttpContext context, WarehouseMqttMonitor monitor) =>
 {
-    if (!IsLoopback(context) || context.Request.Headers.Origin != $"http://{context.Request.Host.Value}")
+    if (!IsLocalWarehouseSender(context))
         return Task.FromResult(Results.StatusCode(403));
 
     return PublishMqttMessage(WarehouseMqttMonitor.OrderTopic,
         """{"orderId":900001,"fishId":[4,4,8]}""", monitor, context.RequestAborted);
 }).RequireRateLimiting("warehouse-events");
+
+app.MapPost("/api/warehouse/mqtt/publish", (HttpContext context, WarehouseMessageDraft request, WarehouseMqttMonitor monitor) =>
+    IsLocalWarehouseSender(context)
+        ? PublishWarehouseMessage(request, monitor, context.RequestAborted)
+        : Task.FromResult(Results.StatusCode(403)))
+    .RequireRateLimiting("warehouse-events");
 
 var firmware = app.MapGroup("/api/firmware");
 firmware.MapGet("/sketch", (FirmwareWorkspace workspace) => Results.Ok(workspace.ReadSketch()));
@@ -127,6 +133,39 @@ static async Task<IResult> PublishWarehouseEvent(WarehouseEventDraft request, Wa
         monitor, cancellationToken);
 }
 
+static Task<IResult> PublishWarehouseMessage(WarehouseMessageDraft request, WarehouseMqttMonitor monitor, CancellationToken cancellationToken)
+{
+    if (request.Topic is not (WarehouseMqttMonitor.OrderTopic or WarehouseMqttMonitor.StatusTopic))
+        return Task.FromResult(Results.BadRequest(new { message = "Select the warehouse order or status topic." }));
+    if (string.IsNullOrWhiteSpace(request.Payload) || Encoding.UTF8.GetByteCount(request.Payload) > 4096)
+        return Task.FromResult(Results.BadRequest(new { message = "Enter a JSON payload of at most 4 KB." }));
+
+    try
+    {
+        using var document = JsonDocument.Parse(request.Payload);
+        var body = document.RootElement;
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("orderId", out var id) || !IsPositiveInt(id))
+            return Task.FromResult(Results.BadRequest(new { message = "Enter a positive integer orderId." }));
+        if (request.Topic == WarehouseMqttMonitor.OrderTopic &&
+            (!body.TryGetProperty("fishId", out var fish) || fish.ValueKind != JsonValueKind.Array ||
+             fish.GetArrayLength() is < 1 or > 100 || !fish.EnumerateArray().All(IsPositiveInt)))
+            return Task.FromResult(Results.BadRequest(new { message = "An order requires 1–100 positive integer fishId entries." }));
+        if (request.Topic == WarehouseMqttMonitor.StatusTopic &&
+            (!body.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.String ||
+             !WarehouseMqttMonitor.IsOrderStatus(status.GetString())))
+            return Task.FromResult(Results.BadRequest(new { message = "Use pending, processing, completed, failed, cancelled or shipped as the status." }));
+    }
+    catch (JsonException)
+    {
+        return Task.FromResult(Results.BadRequest(new { message = "Enter valid JSON." }));
+    }
+
+    return PublishMqttMessage(request.Topic, request.Payload, monitor, cancellationToken);
+}
+
+static bool IsPositiveInt(JsonElement value) =>
+    value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number > 0;
+
 static async Task<IResult> PublishMqttMessage(string topic, string payload, WarehouseMqttMonitor monitor, CancellationToken cancellationToken)
 {
     try
@@ -153,9 +192,13 @@ bool IsPaired(HttpContext context, FirmwareWorkspace workspace)
 static bool IsLocalEditor(HttpContext context) =>
     IsLoopback(context) && context.Request.Headers["X-Lager-Editor"] == "1";
 
+static bool IsLocalWarehouseSender(HttpContext context) =>
+    IsLoopback(context) && context.Request.Headers.Origin == $"http://{context.Request.Host.Value}";
+
 static bool IsLoopback(HttpContext context) =>
     context.Connection.RemoteIpAddress is { } address && IPAddress.IsLoopback(address) &&
     (string.Equals(context.Request.Host.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
      IPAddress.TryParse(context.Request.Host.Host.Trim('[', ']'), out var hostAddress) && IPAddress.IsLoopback(hostAddress));
 
 internal sealed record WarehouseEventDraft(string? Name, string? Payload);
+internal sealed record WarehouseMessageDraft(string? Topic, string? Payload);

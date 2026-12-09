@@ -6,8 +6,8 @@
   <meta name="description" content="FishNShip tools for editing Arduino sketches, compiling firmware and monitoring Portenta signals over USB.">
   <title>FishNShip · Arduino tools</title>
   <link rel="stylesheet" href="/monitor.css">
-  <link rel="stylesheet" href="/styles.css?v=serial-panel">
-  <script type="module" src="/warehouse-mqtt.js?v=dummy-events"></script>
+  <link rel="stylesheet" href="/styles.css?v=warehouse-topics">
+  <script type="module" src="/warehouse-mqtt.js?v=warehouse-topics"></script>
   <script type="module" src="/firmware.js?v=serial-panel"></script>
 </head>
 <body>
@@ -44,31 +44,25 @@
       </div>
       <form class="mqtt-event-form" id="mqtt-event-form">
         <div class="mqtt-topic-field">
-          <label class="field-label" for="mqtt-event-name">Event topic</label>
-          <div class="mqtt-topic">
-            <code id="mqtt-topic-prefix">fishnship/events/</code>
-            <input id="mqtt-event-name" aria-describedby="mqtt-topic-prefix" type="text" spellcheck="false"
-                   autocomplete="off" required maxlength="48" pattern="[a-z][a-z0-9_\-]{0,47}" placeholder="event-name">
-          </div>
+          <label class="field-label" for="mqtt-topic">MQTT topic</label>
+          <select id="mqtt-topic">
+            <option value="fishnship/warehouse/order">fishnship/warehouse/order</option>
+            <option value="fishnship/warehouse/status">fishnship/warehouse/status</option>
+          </select>
         </div>
         <label class="field-label" for="mqtt-event-payload">JSON payload</label>
-        <textarea id="mqtt-event-payload" rows="4" maxlength="4096" required spellcheck="false">{}</textarea>
+        <textarea id="mqtt-event-payload" rows="4" maxlength="4096" required spellcheck="false">{
+  "orderId": 900001,
+  "fishId": [4, 4, 8]
+}</textarea>
         <div class="mqtt-event-actions">
-          <button type="submit" class="button button-primary" id="mqtt-send-event" disabled>Send event</button>
+          <button type="submit" class="button button-primary" id="mqtt-send-event" hidden disabled>Publish</button>
+          <a class="button button-primary" id="mqtt-local-test" href="http://localhost:5080/#warehouse-mqtt">Open local MQTT sender</a>
           <button type="button" class="button" id="mqtt-dummy-order">Load dummy order</button>
           <button type="button" class="button" id="mqtt-dummy-status">Load dummy status</button>
           <p id="mqtt-event-status" class="subtle" role="status"></p>
         </div>
       </form>
-      <div class="mqtt-device-test" id="mqtt-device-test">
-        <div>
-          <h3>Device test order</h3>
-          <p class="subtle">Order 900001 · 3 fish · <code>fishnship/warehouse/order</code></p>
-        </div>
-        <button type="button" class="button" id="mqtt-send-test-order" hidden disabled>Send dummy order to device</button>
-        <a class="button" id="mqtt-local-test" href="http://localhost:5080/#mqtt-device-test">Open local device test</a>
-        <p id="mqtt-test-status" class="subtle" role="status"></p>
-      </div>
       <p class="mqtt-empty subtle" id="mqtt-empty">Waiting for warehouse events…</p>
       <div class="mqtt-table" id="mqtt-table" hidden>
         <table aria-label="Recent warehouse events">

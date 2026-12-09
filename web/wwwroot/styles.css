@@ -45,15 +45,12 @@ button:disabled { cursor: default; }
 .mqtt-table[hidden], .mqtt-empty[hidden] { display: none; }
 .mqtt-event-form { display: grid; gap: 8px; padding: 0 20px 16px; }
 .mqtt-topic-field { display: grid; gap: 6px; }
-.mqtt-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.mqtt-topic code { font: .875rem var(--mono); color: var(--muted); }
-.mqtt-event-form input, .mqtt-event-form textarea { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: .875rem var(--mono); }
+.mqtt-event-form select, .mqtt-event-form textarea { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: .875rem var(--mono); }
+.mqtt-event-form select { width: fit-content; max-width: 100%; }
 .mqtt-event-form textarea { width: 100%; resize: vertical; }
 .mqtt-event-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.mqtt-device-test { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0 20px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
-.mqtt-device-test h3 { margin: 0; font-size: .9rem; }
-.mqtt-device-test a { text-decoration: none; display: inline-flex; align-items: center; }
-.mqtt-device-test a[hidden], .mqtt-device-test button[hidden] { display: none; }
+.mqtt-event-actions a { text-decoration: none; display: inline-flex; align-items: center; }
+.mqtt-event-actions [hidden] { display: none; }
 .mqtt-table td:nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
 
 .inputs table { border-collapse: collapse; width: 100%; text-align: left; font-size: .875rem; font-variant-numeric: tabular-nums; }

@@ -8,7 +8,7 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
     : BackgroundService
 {
     public const string OrderTopic = "fishnship/warehouse/order";
-    private const string StatusTopic = "fishnship/warehouse/status";
+    public const string StatusTopic = "fishnship/warehouse/status";
     private const string ControllerTopic = "fishnship/warehouse";
     public const string EventTopicPrefix = "fishnship/events/";
     private const int HistoryLimit = 25;
@@ -27,6 +27,8 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
     }
 
     public static bool IsEventName(string? name) => name is not null && EventName.IsMatch(name);
+    public static bool IsOrderStatus(string? status) =>
+        status is "pending" or "processing" or "completed" or "failed" or "cancelled" or "shipped";
 
     public async Task<bool> PublishEvent(string topic, string payload, CancellationToken cancellationToken)
     {
@@ -183,7 +185,7 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
                 state.ValueKind == JsonValueKind.String)
             {
                 var status = state.GetString()?.Trim().ToLowerInvariant();
-                if (status is "pending" or "processing" or "completed" or "failed" or "cancelled" or "shipped")
+                if (status is not null && IsOrderStatus(status))
                     return new("status", orderId, null, status, receivedAt, message.Retain);
             }
         }

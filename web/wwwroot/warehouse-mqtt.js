@@ -3,15 +3,13 @@ const empty = document.querySelector('#mqtt-empty');
 const table = document.querySelector('#mqtt-table');
 const rows = document.querySelector('#mqtt-events');
 const form = document.querySelector('#mqtt-event-form');
-const eventName = document.querySelector('#mqtt-event-name');
+const topic = document.querySelector('#mqtt-topic');
 const payload = document.querySelector('#mqtt-event-payload');
 const send = document.querySelector('#mqtt-send-event');
 const sendStatus = document.querySelector('#mqtt-event-status');
-const deviceTest = document.querySelector('#mqtt-send-test-order');
-const deviceTestStatus = document.querySelector('#mqtt-test-status');
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const time = new Intl.DateTimeFormat(document.documentElement.lang, { timeStyle: 'medium' });
-deviceTest.hidden = !local;
+send.hidden = !local;
 document.querySelector('#mqtt-local-test').hidden = local;
 
 const connectionLabels = {
@@ -38,48 +36,43 @@ let connected = false;
 let sending = false;
 
 function renderControls() {
-  send.disabled = !connected || sending;
-  deviceTest.disabled = !local || !connected || sending;
+  send.disabled = !local || !connected || sending;
 }
 
-function loadSample(name, sample) {
-  eventName.value = name;
+function loadSample(destination, sample) {
+  topic.value = destination;
   payload.value = JSON.stringify(sample, null, 2);
   sendStatus.textContent = '';
   payload.focus();
 }
 
 document.querySelector('#mqtt-dummy-order').addEventListener('click', () =>
-  loadSample('dummy-order', { orderId: 900001, fishId: [4, 4, 8] }));
+  loadSample('fishnship/warehouse/order', { orderId: 900001, fishId: [4, 4, 8] }));
 document.querySelector('#mqtt-dummy-status').addEventListener('click', () =>
-  loadSample('dummy-status', { orderId: 900001, status: 'processing' }));
+  loadSample('fishnship/warehouse/status', { orderId: 900001, fishId: [4, 4, 8], status: 'processing' }));
 
-async function publish(path, body, status) {
+async function publish() {
   sending = true;
   renderControls();
-  status.textContent = 'Sending…';
+  sendStatus.textContent = 'Sending…';
   try {
-    const response = await fetch(path, {
+    const response = await fetch('/api/warehouse/mqtt/publish', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(6000),
-      body: JSON.stringify(body),
+      body: JSON.stringify({ topic: topic.value, payload: payload.value }),
     });
     if (response.status === 429) throw new Error('Event limit reached. Try again in a minute.');
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message ?? `Could not send (HTTP ${response.status}).`);
-    status.textContent = `Broker accepted ${data.topic}.`;
+    sendStatus.textContent = `Broker accepted ${data.topic}.`;
   } catch (error) {
-    status.textContent = error.message;
+    sendStatus.textContent = error.message;
   } finally {
     sending = false;
     renderControls();
   }
 }
-
-deviceTest.addEventListener('click', () => {
-  if (!deviceTest.disabled) publish('/api/warehouse/mqtt/test-order', {}, deviceTestStatus);
-});
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -92,7 +85,7 @@ form.addEventListener('submit', async event => {
     return;
   }
 
-  await publish('/api/warehouse/mqtt/events', { name: eventName.value, payload: payload.value }, sendStatus);
+  await publish();
 });
 
 function showConnection(label, connected) {
