@@ -3,5 +3,9 @@ services:
     build: .
     environment:
       ASPNETCORE_URLS: http://+:8080
+      Mqtt__Host: ${MQTT_HOST:-139.199.155.78}
+      Mqtt__Port: ${MQTT_PORT:-1883}
+      Mqtt__Username: ${MQTT_USERNAME:-}
+      Mqtt__Password: ${MQTT_PASSWORD:-}
     ports:
       - "127.0.0.1:${DEMO_PORT:-5080}:8080"

@@ -8,6 +8,10 @@ services:
       ASPNETCORE_URLS: http://+:3000
       Arduino__Enabled: "false"
       Arduino__AllowHostedCompile: "true"
+      Mqtt__Host: ${MQTT_HOST:-139.199.155.78}
+      Mqtt__Port: ${MQTT_PORT:-1883}
+      Mqtt__Username: ${MQTT_USERNAME:-}
+      Mqtt__Password: ${MQTT_PASSWORD:-}
     read_only: true
     tmpfs:
       - /tmp:size=512m,mode=1777

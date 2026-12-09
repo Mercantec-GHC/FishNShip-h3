@@ -7,6 +7,8 @@ var hostedOrigin = builder.Configuration["Arduino:HostedOrigin"] ?? "https://fis
 var bridgeKey = RandomNumberGenerator.GetHexString(32);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
 builder.Services.AddSingleton<FirmwareWorkspace>();
+builder.Services.AddSingleton<WarehouseMqttMonitor>();
+builder.Services.AddHostedService(services => services.GetRequiredService<WarehouseMqttMonitor>());
 builder.Services.AddCors(options => options.AddPolicy("HostedUpload", policy => policy
     .WithOrigins(hostedOrigin).WithMethods("POST").WithHeaders("Content-Type", "X-FishNShip-Key")));
 var app = builder.Build();
@@ -17,6 +19,12 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache",
 });
 app.UseCors();
+
+app.MapGet("/api/warehouse/mqtt", (HttpContext context, WarehouseMqttMonitor monitor) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return monitor.GetSnapshot();
+});
 
 var firmware = app.MapGroup("/api/firmware");
 firmware.MapGet("/sketch", (FirmwareWorkspace workspace) => Results.Ok(workspace.ReadSketch()));

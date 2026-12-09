@@ -36,6 +36,13 @@ button:disabled { cursor: default; }
 .firmware, .inputs, .events { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; }
 .section-heading { display: flex; min-height: 94px; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; }
 .section-heading p { font-size: .875rem; }
+.mqtt-panel { grid-column: 1 / -1; }
+.mqtt-panel .section-heading { min-height: 76px; }
+.mqtt-empty { padding: 0 20px 16px; }
+.mqtt-table { max-height: 235px; overflow: auto; }
+.mqtt-table th { position: sticky; top: 0; }
+.mqtt-table td { white-space: nowrap; }
+.mqtt-table[hidden], .mqtt-empty[hidden] { display: none; }
 
 .inputs table { border-collapse: collapse; width: 100%; text-align: left; font-size: .875rem; font-variant-numeric: tabular-nums; }
 .inputs th, .inputs td { padding: 4px 12px; border-top: 1px solid var(--line); height: 34px; }

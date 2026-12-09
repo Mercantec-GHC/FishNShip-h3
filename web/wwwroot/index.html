@@ -6,7 +6,8 @@
   <meta name="description" content="FishNShip tools for editing Arduino sketches, compiling firmware and monitoring Portenta signals over USB.">
   <title>FishNShip · Arduino tools</title>
   <link rel="stylesheet" href="/monitor.css">
-  <link rel="stylesheet" href="/styles.css?v=usb-bridge">
+  <link rel="stylesheet" href="/styles.css?v=warehouse-mqtt">
+  <script type="module" src="/warehouse-mqtt.js"></script>
   <script type="module" src="/firmware.js?v=firmware-package"></script>
 </head>
 <body>
@@ -16,6 +17,7 @@
         <h1>FishNShip</h1>
         <p>Arduino Portenta Machine Control</p>
         <nav class="section-links" aria-label="Views">
+          <a href="#warehouse-mqtt">Warehouse MQTT</a>
           <a href="#motors">Motor control</a>
           <a href="#firmware">Code and upload</a>
           <a href="#serial">Serial Monitor</a>
@@ -35,6 +37,22 @@
   </header>
 
   <main class="shell workbench">
+    <section class="inputs mqtt-panel" id="warehouse-mqtt" aria-labelledby="mqtt-heading">
+      <div class="section-heading">
+        <div>
+          <h2 id="mqtt-heading">Warehouse MQTT</h2>
+          <p id="mqtt-controller">Controller status unknown</p>
+        </div>
+        <span class="input-level" id="mqtt-connection" role="status">Connecting…</span>
+      </div>
+      <p class="mqtt-empty subtle" id="mqtt-empty">Waiting for warehouse events…</p>
+      <div class="mqtt-table" id="mqtt-table" hidden>
+        <table aria-label="Recent warehouse events">
+          <thead><tr><th scope="col">Received</th><th scope="col">Order</th><th scope="col">Event</th><th scope="col">Fish</th></tr></thead>
+          <tbody id="mqtt-events"></tbody>
+        </table>
+      </div>
+    </section>
     <section class="monitor home-monitor" id="motors" aria-labelledby="monitor-title"></section>
     <section class="firmware" id="firmware" aria-labelledby="firmware-heading">
       <div class="section-heading">
