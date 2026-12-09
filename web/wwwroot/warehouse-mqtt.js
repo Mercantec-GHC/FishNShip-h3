@@ -30,6 +30,23 @@ const eventLabels = {
   online: 'Controller online',
   offline: 'Controller offline',
 };
+const simulationLabels = {
+  processing: 'Simulation started',
+  simulated: 'Simulation complete',
+  cancelled: 'Simulation cancelled',
+  interrupted: 'Simulation interrupted',
+};
+const jogLabels = {
+  accepted: 'Jog accepted',
+  completed: 'Jog complete',
+  cancelled: 'Jog cancelled',
+};
+
+function activityLabel(event) {
+  if (event.kind === 'simulation') return simulationLabels[event.status];
+  if (event.kind === 'jog') return `${jogLabels[event.status]} · ${event.output}`;
+  return event.topic ?? eventLabels[event.status];
+}
 
 let lastEvents;
 let connected = false;
@@ -106,7 +123,7 @@ function render(snapshot) {
   lastEvents = eventsKey;
   const eventRows = snapshot.events.map(event => {
     const row = document.createElement('tr');
-    const label = event.topic ?? eventLabels[event.status];
+    const label = activityLabel(event);
     for (const value of [
       time.format(new Date(event.receivedAt)),
       event.orderId === null ? '–' : `#${event.orderId}`,

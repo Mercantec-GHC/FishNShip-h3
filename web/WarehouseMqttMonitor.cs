@@ -11,6 +11,8 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
     public const string StatusTopic = "fishnship/warehouse/status";
     private const string ControllerTopic = "fishnship/warehouse";
     public const string EventTopicPrefix = "fishnship/events/";
+    private const string SimulationStatusTopic = EventTopicPrefix + "order-simulation";
+    private const string JogStatusTopic = EventTopicPrefix + "motor-jog";
     private const int HistoryLimit = 25;
     private static readonly Regex EventName = new(@"\A[a-z][a-z0-9_-]{0,47}\z", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
@@ -154,8 +156,9 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
             return null;
 
         var receivedAt = DateTimeOffset.UtcNow;
+        var activity = message.Topic is SimulationStatusTopic or JogStatusTopic;
         if (message.Topic.StartsWith(EventTopicPrefix, StringComparison.Ordinal) &&
-            IsEventName(message.Topic[EventTopicPrefix.Length..]))
+            IsEventName(message.Topic[EventTopicPrefix.Length..]) && !activity)
             return new("event", null, null, "received", receivedAt, message.Retain, message.Topic);
 
         if (message.Topic is StatusTopic or ControllerTopic)
@@ -165,7 +168,7 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
                 return new("controller", null, null, payload, receivedAt, message.Retain);
         }
 
-        if (message.Topic is not (OrderTopic or StatusTopic))
+        if (message.Topic is not (OrderTopic or StatusTopic) && !activity)
             return null;
 
         try
@@ -176,6 +179,9 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
                 !body.TryGetProperty("orderId", out var id) ||
                 id.ValueKind != JsonValueKind.Number || !id.TryGetInt32(out var orderId) || orderId <= 0)
                 return null;
+
+            if (activity)
+                return ParseActivity(message, body, orderId, receivedAt);
 
             if (message.Topic == OrderTopic && body.TryGetProperty("fishId", out var fish) &&
                 fish.ValueKind == JsonValueKind.Array)
@@ -196,10 +202,30 @@ internal sealed class WarehouseMqttMonitor(IConfiguration configuration, ILogger
 
         return null;
     }
+
+    private static WarehouseEvent? ParseActivity(MqttApplicationMessage message, JsonElement body, int orderId, DateTimeOffset receivedAt)
+    {
+        if (!body.TryGetProperty("status", out var state) || state.ValueKind != JsonValueKind.String)
+            return null;
+
+        var status = state.GetString();
+        if (message.Topic == SimulationStatusTopic &&
+            status is "processing" or "simulated" or "cancelled" or "interrupted" &&
+            body.TryGetProperty("fishCount", out var count) &&
+            count.ValueKind == JsonValueKind.Number && count.TryGetInt32(out var fishCount) && fishCount is >= 1 and <= 100)
+            return new("simulation", orderId, fishCount, status, receivedAt, message.Retain, message.Topic);
+
+        if (message.Topic == JogStatusTopic && status is "accepted" or "completed" or "cancelled" &&
+            body.TryGetProperty("output", out var output) && output.ValueKind == JsonValueKind.String &&
+            output.GetString() is { Length: 2 } channel && channel[0] == 'Q' && channel[1] is >= '1' and <= '8')
+            return new("jog", orderId, null, status, receivedAt, message.Retain, message.Topic, channel);
+
+        return null;
+    }
 }
 
 internal sealed record WarehouseEvent(
-    string Kind, int? OrderId, int? FishCount, string Status, DateTimeOffset ReceivedAt, bool Retained, string? Topic = null);
+    string Kind, int? OrderId, int? FishCount, string Status, DateTimeOffset ReceivedAt, bool Retained, string? Topic = null, string? Output = null);
 
 internal sealed record WarehouseSnapshot(
     string Connection, WarehouseEvent? Controller, WarehouseEvent[] Events);
