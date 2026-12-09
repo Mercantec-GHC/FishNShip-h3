@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/monitor.css">
   <link rel="stylesheet" href="/styles.css?v=warehouse-machine">
   <script type="module" src="/warehouse-mqtt.js?v=warehouse-machine"></script>
-  <script type="module" src="/firmware.js?v=warehouse-machine"></script>
+  <script type="module" src="/firmware.js?v=serial-mqtt-focus"></script>
 </head>
 <body>
   <header class="topbar">
@@ -175,7 +175,7 @@
           <div class="console-label serial-heading">
             <h3 id="serial-log-label">Serial Monitor <span>115200 baud</span></h3>
             <div class="serial-actions">
-              <button type="button" id="copy-serial" class="button" disabled>Copy log</button>
+              <button type="button" id="copy-serial" class="button" disabled>Copy visible</button>
               <button type="button" id="clear-serial" class="button" disabled>Clear log</button>
               <button type="button" id="expand-serial" class="button button-primary" aria-haspopup="dialog">Expand</button>
             </div>
@@ -189,7 +189,7 @@
             <span id="monitor-status" class="subtle">No Arduino connected</span>
           </div>
           <div class="serial-filters">
-            <label><input id="serial-hide-heartbeats" type="checkbox" checked> Hide heartbeat</label>
+            <label><input id="serial-show-all" type="checkbox"> Show all serial lines</label>
             <label><input id="serial-follow" type="checkbox" checked> Follow latest</label>
             <span id="serial-count" class="subtle">0 lines</span>
           </div>

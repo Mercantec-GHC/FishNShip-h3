@@ -1,6 +1,6 @@
 import { mountSignalPanel } from './three/panel.js';
 import { createSignalMonitor } from './signal-monitor.js?v=warehouse-machine';
-import { createSerialConsole } from './serial-console.js';
+import { createSerialConsole } from './serial-console.js?v=mqtt-focus';
 import { mountWarehouseMachine } from './warehouse-machine.js';
 const chooseButtons = document.querySelectorAll('[data-usb="choose"]');
 const reconnectButtons = document.querySelectorAll('[data-usb="reconnect"]');

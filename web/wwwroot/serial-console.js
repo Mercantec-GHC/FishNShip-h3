@@ -1,6 +1,7 @@
 const maxLines = 600;
 const taggedLine = /^\[(\d+) ms\]\s+\[([A-Z][A-Z0-9_-]*)\]\s*(.*)$/;
 const problem = /\b(rejected|failed|error|unmapped)\b/i;
+const mqttTags = new Set(['HEARTBEAT', 'MQTT', 'ORDER', 'JSON', 'MOTOR', 'COMMAND']);
 
 function formattedUptime(value) {
   const ms = Number(value);
@@ -38,13 +39,13 @@ export function createSerialConsole() {
   const expand = document.querySelector('#expand-serial');
   const clear = document.querySelector('#clear-serial');
   const copy = document.querySelector('#copy-serial');
-  const hideHeartbeats = document.querySelector('#serial-hide-heartbeats');
+  const showAll = document.querySelector('#serial-show-all');
   const follow = document.querySelector('#serial-follow');
   const lines = [];
   let copyTimer;
 
   function isVisible(line) {
-    return !hideHeartbeats.checked || line.tag !== 'HEARTBEAT';
+    return showAll.checked || mqttTags.has(line.tag);
   }
 
   function scrollToLatest() {
@@ -57,7 +58,8 @@ export function createSerialConsole() {
     count.textContent = hidden ? `${shown} visible · ${hidden} hidden` : `${shown} ${shown === 1 ? 'line' : 'lines'}`;
     empty.hidden = shown > 0;
     empty.textContent = hidden ? 'All received lines are hidden by the current filter.' : 'Waiting for serial output…';
-    copy.disabled = clear.disabled = lines.length === 0;
+    copy.disabled = shown === 0;
+    clear.disabled = lines.length === 0;
     scrollToLatest();
   }
 
@@ -79,7 +81,7 @@ export function createSerialConsole() {
     updateSummary();
   }
 
-  hideHeartbeats.addEventListener('change', () => {
+  showAll.addEventListener('change', () => {
     log.replaceChildren(empty, ...lines.filter(isVisible).map(line => line.row));
     updateSummary();
   });
@@ -92,12 +94,12 @@ export function createSerialConsole() {
   copy.addEventListener('click', async () => {
     clearTimeout(copyTimer);
     try {
-      await navigator.clipboard.writeText(lines.map(line => line.raw).join('\n'));
+      await navigator.clipboard.writeText(lines.filter(isVisible).map(line => line.raw).join('\n'));
       copy.textContent = 'Copied';
     } catch {
       copy.textContent = 'Copy failed';
     }
-    copyTimer = setTimeout(() => { copy.textContent = 'Copy log'; }, 1800);
+    copyTimer = setTimeout(() => { copy.textContent = 'Copy visible'; }, 1800);
   });
 
   expand.addEventListener('click', () => {
