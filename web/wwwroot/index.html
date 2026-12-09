@@ -6,8 +6,8 @@
   <meta name="description" content="FishNShip tools for editing Arduino sketches, compiling firmware and monitoring Portenta signals over USB.">
   <title>FishNShip · Arduino tools</title>
   <link rel="stylesheet" href="/monitor.css">
-  <link rel="stylesheet" href="/styles.css?v=warehouse-control">
-  <script type="module" src="/warehouse-mqtt.js?v=warehouse-control"></script>
+  <link rel="stylesheet" href="/styles.css?v=mqtt-events">
+  <script type="module" src="/warehouse-mqtt.js?v=mqtt-events"></script>
   <script type="module" src="/firmware.js?v=firmware-package"></script>
 </head>
 <body>
@@ -39,22 +39,24 @@
   <main class="shell workbench">
     <section class="inputs mqtt-panel" id="warehouse-mqtt" aria-labelledby="mqtt-heading">
       <div class="section-heading">
-        <div>
-          <h2 id="mqtt-heading">Warehouse MQTT</h2>
-          <p id="mqtt-controller">Controller status unknown</p>
-        </div>
+        <h2 id="mqtt-heading">Warehouse MQTT</h2>
         <span class="input-level" id="mqtt-connection" role="status">Connecting…</span>
       </div>
-      <form class="mqtt-command-form" id="mqtt-command-form">
-        <fieldset id="mqtt-command-controls" disabled>
-          <button type="submit" class="button" value="status">Request controller status</button>
-          <label for="mqtt-fish-count">Test fish</label>
-          <input type="number" id="mqtt-fish-count" value="1" min="1" max="10" inputmode="numeric">
-          <button type="submit" class="button button-primary" value="simulate">Run test order</button>
-          <button type="submit" class="button" value="cancel">Cancel test</button>
-        </fieldset>
-        <p id="mqtt-pair-hint" class="subtle" hidden>Pair with the local tool under <a href="#firmware">Code and upload</a> to send commands.</p>
-        <p id="mqtt-command-status" class="subtle" role="status">Test orders do not move the warehouse.</p>
+      <form class="mqtt-event-form" id="mqtt-event-form">
+        <div class="mqtt-topic-field">
+          <label class="field-label" for="mqtt-event-name">Event topic</label>
+          <div class="mqtt-topic">
+            <code id="mqtt-topic-prefix">fishnship/events/</code>
+            <input id="mqtt-event-name" aria-describedby="mqtt-topic-prefix" type="text" spellcheck="false"
+                   autocomplete="off" required maxlength="48" pattern="[a-z][a-z0-9_\-]{0,47}" placeholder="event-name">
+          </div>
+        </div>
+        <label class="field-label" for="mqtt-event-payload">JSON payload</label>
+        <textarea id="mqtt-event-payload" rows="4" maxlength="4096" required spellcheck="false">{}</textarea>
+        <div class="mqtt-event-actions">
+          <button type="submit" class="button button-primary" id="mqtt-send-event" disabled>Send event</button>
+          <p id="mqtt-event-status" class="subtle" role="status"></p>
+        </div>
       </form>
       <p class="mqtt-empty subtle" id="mqtt-empty">Waiting for warehouse events…</p>
       <div class="mqtt-table" id="mqtt-table" hidden>

@@ -1,14 +1,27 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var hostedOrigin = builder.Configuration["Arduino:HostedOrigin"] ?? "https://fishnship.mercantec.tech";
+var warehouseOrigin = builder.Configuration["Mqtt:WebOrigin"] ?? "https://fishnship.mercantec.tech";
 var bridgeKey = RandomNumberGenerator.GetHexString(32);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
 builder.Services.AddSingleton<FirmwareWorkspace>();
 builder.Services.AddSingleton<WarehouseMqttMonitor>();
 builder.Services.AddHostedService(services => services.GetRequiredService<WarehouseMqttMonitor>());
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("warehouse-events", limiter =>
+    {
+        limiter.PermitLimit = 15;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+});
 builder.Services.AddCors(options => options.AddPolicy("HostedUpload", policy => policy
     .WithOrigins(hostedOrigin).WithMethods("POST").WithHeaders("Content-Type", "X-FishNShip-Key")));
 var app = builder.Build();
@@ -19,6 +32,7 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache",
 });
 app.UseCors();
+app.UseRateLimiter();
 
 app.MapGet("/api/warehouse/mqtt", (HttpContext context, WarehouseMqttMonitor monitor) =>
 {
@@ -26,10 +40,11 @@ app.MapGet("/api/warehouse/mqtt", (HttpContext context, WarehouseMqttMonitor mon
     return monitor.GetSnapshot();
 });
 
-app.MapPost("/api/warehouse/mqtt/command", (HttpContext context, WarehouseCommand request, WarehouseMqttMonitor monitor) =>
-    IsLocalEditor(context)
-        ? PublishWarehouseCommand(request, monitor, context.RequestAborted)
-        : Task.FromResult(Results.StatusCode(403)));
+app.MapPost("/api/warehouse/mqtt/events", (HttpContext context, WarehouseEventDraft request, WarehouseMqttMonitor monitor) =>
+    IsEventOrigin(context)
+        ? PublishWarehouseEvent(request, monitor, context.RequestAborted)
+        : Task.FromResult(Results.StatusCode(403)))
+    .RequireRateLimiting("warehouse-events");
 
 var firmware = app.MapGroup("/api/firmware");
 firmware.MapGet("/sketch", (FirmwareWorkspace workspace) => Results.Ok(workspace.ReadSketch()));
@@ -65,10 +80,6 @@ firmware.MapPost("/bridge-key", (HttpContext context, FirmwareWorkspace workspac
 });
 
 var bridge = app.MapGroup("/api/usb").RequireCors("HostedUpload");
-bridge.MapPost("/warehouse-command", (HttpContext context, WarehouseCommand request, WarehouseMqttMonitor monitor, FirmwareWorkspace workspace) =>
-    IsPaired(context, workspace)
-        ? PublishWarehouseCommand(request, monitor, context.RequestAborted)
-        : Task.FromResult(Results.StatusCode(403)));
 bridge.MapPost("/ports", async (HttpContext context, FirmwareWorkspace workspace) =>
     IsPaired(context, workspace) ? await workspace.ListPorts(context.RequestAborted) : Results.StatusCode(403));
 bridge.MapPost("/compile", async (HttpContext context, SketchEdit edit, FirmwareWorkspace workspace) =>
@@ -84,18 +95,31 @@ bridge.MapPost("/upload", async (HttpContext context, SketchEdit edit, FirmwareW
 
 app.Run(app.Configuration["urls"] ?? "http://localhost:5080");
 
-static async Task<IResult> PublishWarehouseCommand(WarehouseCommand request, WarehouseMqttMonitor monitor, CancellationToken cancellationToken)
+bool IsEventOrigin(HttpContext context)
 {
-    if (request.Action is not ("status" or "simulate" or "cancel") ||
-        (request.Action == "simulate" ? request.FishCount is not (>= 1 and <= 10) : request.FishCount is not null))
-        return Results.BadRequest(new { message = "Unknown command or invalid fish count." });
+    var origin = context.Request.Headers.Origin.ToString();
+    return origin == warehouseOrigin ||
+        origin == $"http://{context.Request.Host.Value}" &&
+        (context.Request.Host.Host == "localhost" ||
+         IPAddress.TryParse(context.Request.Host.Host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address));
+}
 
-    var id = Guid.NewGuid().ToString("N");
+static async Task<IResult> PublishWarehouseEvent(WarehouseEventDraft request, WarehouseMqttMonitor monitor, CancellationToken cancellationToken)
+{
+    if (!WarehouseMqttMonitor.IsEventName(request.Name))
+        return Results.BadRequest(new { message = "Use an event name of 1–48 lowercase letters, digits, dashes or underscores, starting with a letter." });
+    if (string.IsNullOrWhiteSpace(request.Payload) || Encoding.UTF8.GetByteCount(request.Payload) > 4096)
+        return Results.BadRequest(new { message = "Enter a JSON payload of at most 4 KB." });
+
+    try { using var parsed = JsonDocument.Parse(request.Payload); }
+    catch (JsonException) { return Results.BadRequest(new { message = "Enter valid JSON." }); }
+
+    var topic = WarehouseMqttMonitor.EventTopicPrefix + request.Name;
     try
     {
-        return await monitor.PublishCommand(id, request, cancellationToken)
-            ? Results.Accepted(value: new { id })
-            : Results.Json(new { message = "The MQTT broker is disconnected or did not accept the command." }, statusCode: 503);
+        return await monitor.PublishEvent(topic, request.Payload, cancellationToken)
+            ? Results.Ok(new { topic })
+            : Results.Json(new { message = "The MQTT broker is disconnected or did not accept the event." }, statusCode: 503);
     }
     catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
     {
@@ -120,4 +144,4 @@ static bool IsLoopback(HttpContext context) =>
     (string.Equals(context.Request.Host.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
      IPAddress.TryParse(context.Request.Host.Host.Trim('[', ']'), out var hostAddress) && IPAddress.IsLoopback(hostAddress));
 
-internal sealed record WarehouseCommand(string Action, int? FishCount);
+internal sealed record WarehouseEventDraft(string? Name, string? Payload);

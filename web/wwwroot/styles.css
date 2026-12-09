@@ -43,10 +43,14 @@ button:disabled { cursor: default; }
 .mqtt-table th { position: sticky; top: 0; }
 .mqtt-table td { white-space: nowrap; }
 .mqtt-table[hidden], .mqtt-empty[hidden] { display: none; }
-.mqtt-command-form { padding: 0 20px 16px; }
-.mqtt-command-form fieldset { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0; margin: 0; border: 0; }
-.mqtt-command-form input { width: 4.5rem; min-height: 44px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
-.mqtt-command-form p { margin-top: 6px; }
+.mqtt-event-form { display: grid; gap: 8px; padding: 0 20px 16px; }
+.mqtt-topic-field { display: grid; gap: 6px; }
+.mqtt-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mqtt-topic code { font: .875rem var(--mono); color: var(--muted); }
+.mqtt-event-form input, .mqtt-event-form textarea { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: .875rem var(--mono); }
+.mqtt-event-form textarea { width: 100%; resize: vertical; }
+.mqtt-event-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.mqtt-table td:nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
 
 .inputs table { border-collapse: collapse; width: 100%; text-align: left; font-size: .875rem; font-variant-numeric: tabular-nums; }
 .inputs th, .inputs td { padding: 4px 12px; border-top: 1px solid var(--line); height: 34px; }

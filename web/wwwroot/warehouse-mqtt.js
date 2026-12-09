@@ -1,14 +1,12 @@
 const connection = document.querySelector('#mqtt-connection');
-const controller = document.querySelector('#mqtt-controller');
 const empty = document.querySelector('#mqtt-empty');
 const table = document.querySelector('#mqtt-table');
 const rows = document.querySelector('#mqtt-events');
-const form = document.querySelector('#mqtt-command-form');
-const controls = document.querySelector('#mqtt-command-controls');
-const fishCount = document.querySelector('#mqtt-fish-count');
-const pairingHint = document.querySelector('#mqtt-pair-hint');
-const commandStatus = document.querySelector('#mqtt-command-status');
-const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const form = document.querySelector('#mqtt-event-form');
+const eventName = document.querySelector('#mqtt-event-name');
+const payload = document.querySelector('#mqtt-event-payload');
+const send = document.querySelector('#mqtt-send-event');
+const sendStatus = document.querySelector('#mqtt-event-status');
 const time = new Intl.DateTimeFormat(document.documentElement.lang, { timeStyle: 'medium' });
 
 const connectionLabels = {
@@ -29,61 +27,42 @@ const eventLabels = {
   online: 'Controller online',
   offline: 'Controller offline',
 };
-const diagnosticLabels = {
-  ready: 'Controller ready',
-  busy: 'Controller busy',
-  accepted: 'Test accepted',
-  simulated: 'Test complete',
-  cancelling: 'Test cancellation accepted',
-  cancelled: 'Test cancelled',
-  idle: 'No test running',
-};
 
 let lastEvents;
 let connected = false;
 let sending = false;
-let pending;
-
-function readBridgeKey() {
-  try { return sessionStorage.getItem('fishnship-upload-key'); }
-  catch { return null; }
-}
 
 function renderControls() {
-  const canSend = local || Boolean(readBridgeKey());
-  pairingHint.hidden = canSend;
-  controls.disabled = !connected || !canSend || sending;
+  send.disabled = !connected || sending;
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  const action = event.submitter?.value;
-  if (!action || controls.disabled) return;
+  if (send.disabled) return;
+
+  try { JSON.parse(payload.value); }
+  catch {
+    sendStatus.textContent = 'Enter valid JSON.';
+    payload.focus();
+    return;
+  }
 
   sending = true;
-  pending = undefined;
   renderControls();
-  commandStatus.textContent = 'Sending command…';
-  const headers = { 'Content-Type': 'application/json' };
-  if (local) headers['X-Lager-Editor'] = '1';
-  else headers['X-FishNShip-Key'] = readBridgeKey();
+  sendStatus.textContent = 'Sending event…';
   try {
-    const endpoint = local ? '/api/warehouse/mqtt/command' : 'http://localhost:5080/api/usb/warehouse-command';
-    const response = await fetch(endpoint, {
+    const response = await fetch('/api/warehouse/mqtt/events', {
       method: 'POST',
-      headers,
+      headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(6000),
-      body: JSON.stringify({ action, fishCount: action === 'simulate' ? fishCount.valueAsNumber : null }),
+      body: JSON.stringify({ name: eventName.value, payload: payload.value }),
     });
-    if (response.status === 403) throw new Error('Pair again under Code and upload.');
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message ?? `HTTP ${response.status}`);
-    pending = { id: data.id, sentAt: Date.now() };
-    commandStatus.textContent = 'Broker received the command. Waiting for the controller…';
+    if (response.status === 429) throw new Error('Event limit reached. Try again in a minute.');
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message ?? `Could not send the event (HTTP ${response.status}).`);
+    sendStatus.textContent = `Broker accepted ${data.topic}.`;
   } catch (error) {
-    commandStatus.textContent = error instanceof TypeError
-      ? 'Could not reach the local tool. Start it and allow local network access.'
-      : error.message;
+    sendStatus.textContent = error.message;
   } finally {
     sending = false;
     renderControls();
@@ -99,28 +78,16 @@ function render(snapshot) {
   connected = snapshot.connection === 'connected';
   showConnection(connectionLabels[snapshot.connection] ?? 'Monitor unavailable', connected);
   renderControls();
-  controller.textContent = eventLabels[snapshot.controller?.status] ?? 'Controller status unknown';
   empty.textContent = snapshot.connection === 'connected'
     ? 'Listening for warehouse events.'
     : 'Warehouse events will appear when the broker connects.';
-
-  if (pending) {
-    const reply = snapshot.events.find(event => event.commandId === pending.id);
-    if (reply) {
-      commandStatus.textContent = diagnosticLabels[reply.status];
-      if (reply.status !== 'accepted') pending = undefined;
-    } else if (Date.now() - pending.sentAt > 12000) {
-      commandStatus.textContent = 'No controller reply. Check the Portenta’s firmware and MQTT connection.';
-      pending = undefined;
-    }
-  }
 
   const eventsKey = JSON.stringify(snapshot.events);
   if (eventsKey === lastEvents) return;
   lastEvents = eventsKey;
   const eventRows = snapshot.events.map(event => {
     const row = document.createElement('tr');
-    const label = event.kind === 'diagnostic' ? diagnosticLabels[event.status] : eventLabels[event.status];
+    const label = event.topic ?? eventLabels[event.status];
     for (const value of [
       time.format(new Date(event.receivedAt)),
       event.orderId === null ? '–' : `#${event.orderId}`,
@@ -146,7 +113,6 @@ async function refresh() {
     connected = false;
     renderControls();
     showConnection('Monitor unavailable', false);
-    controller.textContent = 'Controller status unknown';
     empty.textContent = 'The website could not load warehouse events.';
   }
   setTimeout(refresh, 3000);
