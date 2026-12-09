@@ -6,9 +6,9 @@
   <meta name="description" content="FishNShip tools for editing Arduino sketches, compiling firmware and monitoring Portenta signals over USB.">
   <title>FishNShip · Arduino tools</title>
   <link rel="stylesheet" href="/monitor.css">
-  <link rel="stylesheet" href="/styles.css?v=warehouse-topics">
-  <script type="module" src="/warehouse-mqtt.js?v=warehouse-activity"></script>
-  <script type="module" src="/firmware.js?v=serial-panel"></script>
+  <link rel="stylesheet" href="/styles.css?v=warehouse-machine">
+  <script type="module" src="/warehouse-mqtt.js?v=warehouse-machine"></script>
+  <script type="module" src="/firmware.js?v=warehouse-machine"></script>
 </head>
 <body>
   <header class="topbar">
@@ -42,6 +42,46 @@
         <h2 id="mqtt-heading">Warehouse MQTT</h2>
         <span class="input-level" id="mqtt-connection" role="status">Connecting…</span>
       </div>
+      <section class="mqtt-machine" id="mqtt-machine" aria-labelledby="mqtt-machine-heading" hidden>
+        <div class="mqtt-machine-bar">
+          <div>
+            <h3 id="mqtt-machine-heading">Machine control</h3>
+            <p class="subtle" id="mqtt-machine-usb">Connect the Portenta over USB.</p>
+          </div>
+          <div class="mqtt-machine-actions">
+            <button type="button" class="button" data-usb="choose" disabled>Connect Arduino</button>
+            <button type="button" class="button" data-usb="disconnect" disabled>Disconnect</button>
+            <button type="button" class="button mqtt-stop" id="mqtt-stop-all" disabled>Stop all</button>
+          </div>
+        </div>
+        <div class="mqtt-motor-grid">
+          <fieldset>
+            <legend>Conveyor</legend>
+            <button type="button" class="button" data-mqtt-jog="Q1" disabled><code>Q1</code> Forward</button>
+            <button type="button" class="button" data-mqtt-jog="Q2" disabled><code>Q2</code> Reverse</button>
+          </fieldset>
+          <fieldset>
+            <legend>Horizontal drive</legend>
+            <button type="button" class="button" data-mqtt-jog="Q3" disabled><code>Q3</code> To rack</button>
+            <button type="button" class="button" data-mqtt-jog="Q4" disabled><code>Q4</code> To conveyor</button>
+          </fieldset>
+          <fieldset>
+            <legend>Lift</legend>
+            <button type="button" class="button" data-mqtt-jog="Q5" disabled><code>Q5</code> Lower</button>
+            <button type="button" class="button" data-mqtt-jog="Q6" disabled><code>Q6</code> Raise</button>
+          </fieldset>
+          <fieldset>
+            <legend>Telescopic fork</legend>
+            <button type="button" class="button" data-mqtt-jog="Q7" disabled><code>Q7</code> Extend</button>
+            <button type="button" class="button" data-mqtt-jog="Q8" disabled><code>Q8</code> Retract</button>
+          </fieldset>
+        </div>
+        <p id="mqtt-machine-status" class="subtle" role="status">Each jog runs one output for up to one second.</p>
+        <div class="mqtt-machine-bar mqtt-machine-readings">
+          <p id="mqtt-machine-inputs" class="subtle">No input readings</p>
+          <nav aria-label="Machine readings"><a href="#signals">All signals</a> <a href="#serial">Serial Monitor</a></nav>
+        </div>
+      </section>
       <form class="mqtt-event-form" id="mqtt-event-form">
         <div class="mqtt-topic-field">
           <label class="field-label" for="mqtt-topic">MQTT topic</label>
@@ -57,7 +97,7 @@
 }</textarea>
         <div class="mqtt-event-actions">
           <button type="submit" class="button button-primary" id="mqtt-send-event" hidden disabled>Publish</button>
-          <a class="button button-primary" id="mqtt-local-test" href="http://localhost:5080/#warehouse-mqtt">Open local MQTT sender</a>
+          <a class="button button-primary" id="mqtt-local-test" href="http://localhost:5080/#warehouse-mqtt">Open local machine controls</a>
           <button type="button" class="button" id="mqtt-dummy-order">Load dummy order</button>
           <button type="button" class="button" id="mqtt-dummy-status">Load dummy status</button>
           <p id="mqtt-event-status" class="subtle" role="status"></p>

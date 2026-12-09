@@ -1,6 +1,7 @@
 import { mountSignalPanel } from './three/panel.js';
-import { createSignalMonitor } from './signal-monitor.js';
+import { createSignalMonitor } from './signal-monitor.js?v=warehouse-machine';
 import { createSerialConsole } from './serial-console.js';
+import { mountWarehouseMachine } from './warehouse-machine.js';
 const chooseButtons = document.querySelectorAll('[data-usb="choose"]');
 const reconnectButtons = document.querySelectorAll('[data-usb="reconnect"]');
 const disconnectButtons = document.querySelectorAll('[data-usb="disconnect"]');
@@ -29,6 +30,7 @@ let previousState;
 const monitor = createSignalMonitor({ onLines: serialConsole.append });
 
 mountSignalPanel({ monitor, usbOnly: true });
+mountWarehouseMachine(monitor);
 
 function levelLabel(value) {
   return value === 1 ? 'High' : 'Low';

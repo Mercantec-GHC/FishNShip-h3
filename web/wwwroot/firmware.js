@@ -1,4 +1,4 @@
-import { finishUpload, prepareUpload } from './app.js?v=serial-panel';
+import { finishUpload, prepareUpload } from './app.js?v=warehouse-machine';
 import { createArduinoEditor } from './vendor/arduino-editor.js';
 
 const editorHost = document.querySelector('#sketch');

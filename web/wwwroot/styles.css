@@ -38,6 +38,20 @@ button:disabled { cursor: default; }
 .section-heading p { font-size: .875rem; }
 .mqtt-panel { grid-column: 1 / -1; }
 .mqtt-panel .section-heading { min-height: 76px; }
+.mqtt-machine { margin: 0 20px 16px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.mqtt-machine h3 { margin: 0 0 3px; font-size: 1rem; }
+.mqtt-machine-bar, .mqtt-machine-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.mqtt-machine-bar { justify-content: space-between; }
+.mqtt-motor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr)); gap: 10px; margin: 12px 0; }
+.mqtt-motor-grid fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-width: 0; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.mqtt-motor-grid legend { padding: 0 4px; font-size: .8125rem; font-weight: 650; }
+.mqtt-motor-grid .button { padding-inline: 5px; font-size: .8125rem; }
+.mqtt-motor-grid code { color: var(--muted); font-weight: 400; }
+.mqtt-motor-grid [data-active] { border-color: var(--blue); background: var(--blue-wash); }
+.mqtt-stop { border-color: var(--error); color: var(--error); }
+.mqtt-machine-readings { margin-top: 6px; }
+.mqtt-machine-readings nav { display: flex; gap: 12px; font-size: .875rem; }
+.mqtt-machine-readings a { color: var(--blue); }
 .mqtt-empty { padding: 0 20px 16px; }
 .mqtt-table { max-height: 235px; overflow: auto; }
 .mqtt-table th { position: sticky; top: 0; }

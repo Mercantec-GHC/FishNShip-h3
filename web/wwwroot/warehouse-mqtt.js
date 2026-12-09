@@ -114,6 +114,7 @@ function render(snapshot) {
   connected = snapshot.connection === 'connected';
   showConnection(connectionLabels[snapshot.connection] ?? 'Monitor unavailable', connected);
   renderControls();
+  document.dispatchEvent(new CustomEvent('warehouse-mqtt-snapshot', { detail: snapshot }));
   empty.textContent = snapshot.connection === 'connected'
     ? 'Listening for warehouse events.'
     : 'Warehouse events will appear when the broker connects.';
@@ -148,6 +149,7 @@ async function refresh() {
   } catch {
     connected = false;
     renderControls();
+    document.dispatchEvent(new CustomEvent('warehouse-mqtt-snapshot', { detail: { connection: 'unavailable', events: [] } }));
     showConnection('Monitor unavailable', false);
     empty.textContent = 'The website could not load warehouse events.';
   }

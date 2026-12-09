@@ -94,8 +94,15 @@ export function createSignalMonitor({ onLines } = {}) {
         link.receivedSerial = true;
         onLines?.(lines);
         for (const line of lines) {
+          if (link.arm) {
+            const text = line.trimEnd();
+            if (text.endsWith(link.arm.acknowledgement)) link.arm.finish();
+            else if (text.includes('[MOTOR] Arm rejected:'))
+              link.arm.finish(new Error('The controller did not arm. Check that the motors are idle and MQTT is connected.'));
+          }
           const nextFrame = parseSignalFrame(line);
           if (!nextFrame) continue;
+          if (nextFrame.outputs) link.outputCount = nextFrame.outputs.length;
           update('live', 'Arduino connected', nextFrame);
           waitForFrame(link);
         }
@@ -104,6 +111,7 @@ export function createSignalMonitor({ onLines } = {}) {
       failed = !link.stopping;
     } finally {
       clearTimeout(link.timer);
+      link.arm?.finish(new Error('The USB connection closed before the controller armed.'));
       link.reader.releaseLock();
       await link.pendingWrite;
       await link.port.close().catch(error => { link.closeError = error; });
@@ -155,20 +163,57 @@ export function createSignalMonitor({ onLines } = {}) {
     }
   }
 
-  function sendMotor(command) {
-    const link = connection;
-    const count = frame?.outputs?.length ?? 0;
-    if (!count || (command !== 'STOP' && (!/^Q[1-8]$/.test(command) || Number(command[1]) > count)) || !link || link.stopping ||
-        !link.port.writable || (link.pendingWrite && command !== 'STOP')) return;
+  function writeLine(link, line) {
     const write = async () => {
       const writer = link.port.writable.getWriter();
-      try { await writer.write(new TextEncoder().encode((count === 2 ? 'BELT ' : 'MOTOR ') + command + '\n')); }
+      try { await writer.write(new TextEncoder().encode(line + '\n')); }
       finally { writer.releaseLock(); }
     };
     const pending = Promise.resolve(link.pendingWrite).then(write);
     link.pendingWrite = pending.catch(() => {});
     const current = link.pendingWrite;
     return pending.finally(() => { if (link.pendingWrite === current) link.pendingWrite = null; });
+  }
+
+  function sendMotor(command) {
+    const link = connection;
+    if (!link || link.stopping || !link.port.writable) return;
+    const count = frame?.outputs?.length ?? link.outputCount ?? 0;
+    if (command === 'STOP') {
+      link.arm?.finish(new Error('Jog cancelled.'));
+    } else if (!count || !/^Q[1-8]$/.test(command) || Number(command[1]) > count || link.pendingWrite || link.arm) {
+      return;
+    }
+
+    return writeLine(link, (count === 2 ? 'BELT ' : 'MOTOR ') + command);
+  }
+
+  async function armMqttJog(output, orderId, signal) {
+    const link = connection;
+    if (!link || link.stopping || !link.port.writable || frame?.outputs?.length !== 8)
+      throw new Error('Connect the Portenta over USB and wait for its eight output readings.');
+    if (link.pendingWrite || link.arm)
+      throw new Error('Wait for the current USB command to finish.');
+    if (!/^Q[1-8]$/.test(output) || !Number.isInteger(orderId) || orderId < 1 || orderId > 2147483647)
+      throw new Error('Invalid jog output or order ID.');
+    signal.throwIfAborted();
+
+    await new Promise((resolve, reject) => {
+      function finish(error) {
+        if (link.arm?.finish !== finish) return;
+        link.arm = null;
+        clearTimeout(timeout);
+        signal.removeEventListener('abort', abort);
+        if (error) reject(error);
+        else resolve();
+      }
+
+      const abort = () => finish(signal.reason);
+      const timeout = setTimeout(() => finish(new Error('No USB arm acknowledgement. Check the firmware on the Portenta.')), 2000);
+      link.arm = { acknowledgement: `[MOTOR] Armed one MQTT jog for order ${orderId} on ${output}`, finish };
+      signal.addEventListener('abort', abort, { once: true });
+      void writeLine(link, `ARM MQTT ${output} ${orderId}`).catch(finish);
+    });
   }
 
   async function disconnect() {
@@ -201,6 +246,7 @@ export function createSignalMonitor({ onLines } = {}) {
       return () => listeners.delete(listener);
     },
     sendMotor,
+    armMqttJog,
     sendBelt: sendMotor,
     connect: () => open(true),
     reconnect: () => open(false),

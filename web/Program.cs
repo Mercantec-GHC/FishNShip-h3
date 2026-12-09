@@ -21,6 +21,12 @@ builder.Services.AddRateLimiter(options =>
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
     });
+    options.AddFixedWindowLimiter("warehouse-jog", limiter =>
+    {
+        limiter.PermitLimit = 60;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
 });
 builder.Services.AddCors(options => options.AddPolicy("HostedUpload", policy => policy
     .WithOrigins(hostedOrigin).WithMethods("POST").WithHeaders("Content-Type", "X-FishNShip-Key")));
@@ -60,6 +66,18 @@ app.MapPost("/api/warehouse/mqtt/publish", (HttpContext context, WarehouseMessag
         ? PublishWarehouseMessage(request, monitor, context.RequestAborted)
         : Task.FromResult(Results.StatusCode(403)))
     .RequireRateLimiting("warehouse-events");
+
+app.MapPost("/api/warehouse/mqtt/jog", (HttpContext context, WarehouseJogDraft request, WarehouseMqttMonitor monitor) =>
+{
+    if (!IsLocalWarehouseSender(context))
+        return Task.FromResult(Results.StatusCode(403));
+    if (request.OrderId <= 0 || request.Output is not { Length: 2 } channel ||
+        channel[0] != 'Q' || channel[1] is < '1' or > '8')
+        return Task.FromResult(Results.BadRequest(new { message = "A jog needs a positive order ID and an output from Q1 to Q8." }));
+
+    var payload = JsonSerializer.Serialize(new { orderId = request.OrderId, jog = channel });
+    return PublishMqttMessage(WarehouseMqttMonitor.OrderTopic, payload, monitor, context.RequestAborted);
+}).RequireRateLimiting("warehouse-jog");
 
 var firmware = app.MapGroup("/api/firmware");
 firmware.MapGet("/sketch", (FirmwareWorkspace workspace) => Results.Ok(workspace.ReadSketch()));
@@ -202,3 +220,4 @@ static bool IsLoopback(HttpContext context) =>
 
 internal sealed record WarehouseEventDraft(string? Name, string? Payload);
 internal sealed record WarehouseMessageDraft(string? Topic, string? Payload);
+internal sealed record WarehouseJogDraft(int OrderId, string? Output);
