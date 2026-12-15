@@ -99,10 +99,17 @@ void returnBoxToStorage()
   MachineControl_DigitalOutputs.write(3, LOW);
 }
 
-void dispenseFish(int amount)
+void dispenseFish()
 {
+  JsonArray fishFromPayload = doc["fishId"];
+  int fishCount = 0;
+  fishCount = fishFromPayload.size();
+  
+  Serial.print("Fish count: ");
+  Serial.println(fishCount);
+
   // Light barrier inside inactive - Move conveyor belt forward
-  if (MachineControl_DigitalInputs.read(DIN_READ_CH_PIN_01))
+  if (MachineControl_DigitalInputs.read(DIN_READ_CH_PIN_01,) == false)
   {
     Serial.println("CH01: Moving conveyor belt forward");
     MachineControl_DigitalOutputs.write(0, HIGH);
@@ -110,15 +117,21 @@ void dispenseFish(int amount)
     MachineControl_DigitalOutputs.write(0, LOW);
   }
 
-  for (int i = 0; i < amount; i++)
-  {
+  // Iterate through the number of fish to dispense
+  for(int fishId : fishFromPayload){
     Serial.print("Dispensing fish ");
-    Serial.println(i + 1);
+    Serial.println(fishId);
     delay(1000);
+    
+    String completedMessage = "{\"orderId\":" + String(orderId) + ",\"fishId\":" + String(fishId) + ",\"status\":\"completed\"}";
+    mqttClient.publish(statusTopic, completedMessage.c_str());
+
+    Serial.print("Published: ");
+    Serial.println(completedMessage);
   }
 
   // Light barrier outside inactive - move conveyor belt back
-  if (MachineControl_DigitalInputs.read(DIN_READ_CH_PIN_02))
+  if (MachineControl_DigitalInputs.read(DIN_READ_CH_PIN_02) == false)
   {
     Serial.println("CH02: Moving conveyor belt forward");
     MachineControl_DigitalOutputs.write(1, HIGH);

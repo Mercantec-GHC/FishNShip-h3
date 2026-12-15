@@ -17,10 +17,10 @@ namespace
   EthernetClient ethernetClient;
   PubSubClient mqttClient(ethernetClient);
 
+  StaticJsonDocument<200> doc;
   bool newOrderReceived = false;
   String orderMessage = "";
   int orderId = 0;
-  int fishCount = 0;
 
   void callback(char *topic, byte *payload, unsigned int length)
   {
@@ -29,9 +29,9 @@ namespace
     Serial.print("Message received on topic: ");
     Serial.println(topic);
 
-    for (unsigned int i = 0; i < length; i++)
+    for (int i = 0; i < length; i++)
     {
-      orderMessage += static_cast<char>(payload[i]);
+      orderMessage += (char)payload[i];
     }
 
     Serial.print("Message: ");
@@ -46,8 +46,6 @@ namespace
 
   void readJson(const String &jsonPayload)
   {
-    StaticJsonDocument<200> doc;
-
     DeserializationError error = deserializeJson(doc, jsonPayload);
     if (error)
     {
@@ -56,16 +54,10 @@ namespace
     }
 
     orderId = doc["orderId"];
-    JsonArray fishFromPayload = doc["fishId"];
-    fishCount = fishFromPayload.size();
-
     Serial.print("Order ID: ");
     Serial.println(orderId);
-
-    Serial.print("Fish count: ");
-    Serial.println(fishCount);
   }
-} // namespace
+}
 
 void warehouseSetup()
 {
@@ -91,13 +83,13 @@ void warehouseSetup()
 
   mqttClient.setServer(mqttServer, mqttPort);
   mqttClient.setCallback(callback);
-  if (mqttClient.connect("fishnship-warehouse",
-                         NULL,
-                         NULL,
-                         "fishnship/warehouse",
-                         0,
-                         true,
-                         "offline"))
+  if (mqttClient.connect("fishnship-warehouse", // Client ID
+                         NULL,                  // Username
+                         NULL,                  // Password
+                         "fishnship/warehouse", // Last Will - If the arduino crashes, the broker will send a message to this topic
+                         0,                     // QoS - Only send once
+                         true,                  // retain - Saves the lates value to broker
+                         "offline"))            // Last Will Message
   {
     mqttClient.subscribe(orderTopic);
   }
@@ -113,22 +105,18 @@ void warehouseLoop()
 
     readJson(orderMessage);
 
-    String processingMessage = "{\"orderId\":" + String(orderId) + ",\"fishId\":" + String(fishCount) + ",\"status\":\"processing\"}";
-    mqttClient.publish(statusTopic, processingMessage.c_str());
+    String processingMessage = "{\"orderId\":" + String(orderId) + ",\"status\":\"processing\"}";
 
+    mqttClient.publish(statusTopic, processingMessage.c_str());
     Serial.print("Published: ");
     Serial.println(processingMessage);
     Serial.println("Processing order...");
     Serial.println(orderMessage);
 
     moveBoxToConveyorBelt();
-    dispenseFish(fishCount);
+    dispenseFish();
     returnBoxToStorage();
 
-    String completedMessage = "{\"orderId\":" + String(orderId) + ",\"fishId\":" + String(fishCount) + ",\"status\":\"completed\"}";
-    mqttClient.publish(statusTopic, completedMessage.c_str());
-    Serial.print("Published: ");
-    Serial.println(completedMessage);
     Serial.println("order completed!");
   }
 }
