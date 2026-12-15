@@ -1,4 +1,5 @@
 .git
+**/secret.h
 **/bin
 **/obj
 web/editor

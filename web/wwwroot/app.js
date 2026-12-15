@@ -1,5 +1,7 @@
 import { mountSignalPanel } from './three/panel.js';
-import { createSignalMonitor } from './signal-monitor.js';
+import { createSignalMonitor } from './signal-monitor.js?v=telemetry-request';
+import { createSerialConsole } from './serial-console.js?v=mqtt-focus';
+import { mountWarehouseMachine } from './warehouse-machine.js';
 const chooseButtons = document.querySelectorAll('[data-usb="choose"]');
 const reconnectButtons = document.querySelectorAll('[data-usb="reconnect"]');
 const disconnectButtons = document.querySelectorAll('[data-usb="disconnect"]');
@@ -14,8 +16,7 @@ const analogRows = Array.from(document.querySelectorAll('#analog-inputs tr'), ro
 }));
 const voltageFormat = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const lastChange = document.querySelector('#last-change');
-const serialLog = document.querySelector('#serial-log');
-const serialLines = [];
+const serialConsole = createSerialConsole();
 const inputRows = Array.from(document.querySelectorAll('#input-rows tr')).map(row => ({
   row,
   level: row.querySelector('.input-level'),
@@ -26,9 +27,10 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' });
 let lastLevels = null;
 let uploading = false;
 let previousState;
-const monitor = createSignalMonitor({ onLines: appendSerialLines });
+const monitor = createSignalMonitor({ onLines: serialConsole.append });
 
 mountSignalPanel({ monitor, usbOnly: true });
+mountWarehouseMachine(monitor);
 
 function levelLabel(value) {
   return value === 1 ? 'High' : 'Low';
@@ -101,16 +103,6 @@ function showInputs(levels, voltages = [], counts = []) {
   }
 }
 
-function appendSerialLines(lines) {
-  const follow = serialLog.scrollHeight - serialLog.scrollTop - serialLog.clientHeight < 24;
-  for (const line of lines) {
-    serialLines.push(line.trimEnd().slice(0, 1024));
-    if (serialLines.length > 150) serialLines.shift();
-  }
-  serialLog.textContent = serialLines.join('\n');
-  if (follow) serialLog.scrollTop = serialLog.scrollHeight;
-}
-
 function updateControls(state = monitor.state) {
   document.querySelector('.home-monitor').inert = uploading;
   for (const button of chooseButtons) button.disabled = uploading || !state.canChoose;
@@ -155,8 +147,4 @@ for (const button of reconnectButtons) button.addEventListener('click', () => mo
 for (const button of disconnectButtons) {
   button.addEventListener('click', () => monitor.disconnect().catch(error => setConnectionStatus(error.message, true)));
 }
-document.querySelector('#clear-serial').addEventListener('click', () => {
-  serialLines.length = 0;
-  serialLog.textContent = '';
-});
 monitor.subscribe(renderMonitor);

@@ -3,12 +3,69 @@
 require_once __DIR__ . '/../../backend/mqtt_publish.php';
 
 use App\Services\DatabaseService;
+use App\Services\EmailService;
 use App\Services\UserService;
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\SMTP;
 
 /** @var DatabaseService $db */
 /** @var \App\Routers\ApiRouter $api */
+
+$api->addEndpoint('GET', '/ship', function () use ($db) {
+
+    // Get the latest order and customer information
+    $result = $db->run(
+        'SELECT
+            fish_orders.orderId,
+            fish_orders.language,
+            fish_users.username,
+            fish_users.email
+        FROM fish_orders
+        INNER JOIN fish_users
+            ON fish_orders.userId = fish_users.userId
+        ORDER BY fish_orders.orderId DESC
+        LIMIT 1'
+    )->fetch();
+
+    if (!$result) {
+        http_response_code(404);
+
+        echo json_encode([
+            'success' => false,
+            'message' => 'No orders found'
+        ]);
+
+        return;
+    }
+
+    try {
+        $emailService = new EmailService();
+        $mailSent = $emailService->sendOrderShipped(
+            $result->email,
+            $result->username,
+            (string) $result->orderId,
+            $result->language ?? 'en'
+        );
+
+        if (!$mailSent) {
+            throw new \RuntimeException('PHPMailer could not send the shipping email');
+        }
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'Shipping email sent successfully',
+            'orderId' => $result->orderId,
+            'email' => $result->email
+        ]);
+    } catch (\Throwable $error) {
+
+        http_response_code(500);
+
+        echo json_encode([
+            'success' => false,
+            'message' => 'Could not send shipping email',
+            'error' => $error->getMessage()
+        ]);
+    }
+}, "Test endpoint to send the shipping email");
 
 $api->addEndpoint('POST', '/login', function () use ($db) {
 
@@ -51,7 +108,7 @@ $api->addEndpoint('POST', '/login', function () use ($db) {
         'success' => false,
         'message' => 'Invalid username or password'
     ]);
-});
+}, "Logs the user in with given credentials");
 
 $api->addEndpoint('POST', '/register', function () use ($db) {
 
@@ -141,7 +198,7 @@ $api->addEndpoint('POST', '/register', function () use ($db) {
         'userId' => $result->userId,
         'username' => $result->username
     ]);
-});
+}, "Creates an account with the given credentials");
 
 $api->addEndpoint('POST', '/order', function () use ($db) {
 
@@ -149,12 +206,16 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
 
     $userId = $data['userId'] ?? '';
     $fishes = $data['fishes'] ?? [];
+    $language = strtolower(substr((string) ($data['language'] ?? 'en'), 0, 2));
+    if (!in_array($language, ['en', 'nl', 'da'], true)) {
+        $language = 'en';
+    }
 
     try {
         // Create the order
         $db->run(
-            'INSERT INTO fish_orders (userId) VALUES (?)',
-            [$userId]
+            'INSERT INTO fish_orders (userId, language) VALUES (?, ?)',
+            [$userId, $language]
         );
 
         $orderId = (int) $db->lastInsertId();
@@ -214,7 +275,7 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
         $customer = $db->run('SELECT username, email FROM fish_users WHERE userId = ?', [$userId])->fetch();
 
         $items = $db->run(
-            'SELECT fish.name, fish.price, fish_order_products.amount AS quantity
+            'SELECT fish.name, fish.name_nl, fish.name_da, fish.price, fish_order_products.amount AS quantity
             FROM fish_order_products
             JOIN fish ON fish.id = fish_order_products.fishId
             WHERE fish_order_products.orderId = ?',
@@ -232,55 +293,59 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
 
         foreach ($items as $item) {
             $quantity = (int) $item->quantity;
+            $itemName = $language === 'nl'
+                ? ($item->name_nl ?: $item->name)
+                : ($language === 'da' ? ($item->name_da ?: $item->name) : $item->name);
             $lineTotal = (float) $item->price * $quantity;
+            if ($language === 'da') {
+                // Match the storefront's current EUR-to-DKK conversion.
+                $lineTotal *= 7.44;
+            }
             $orderTotal += $lineTotal;
+            $quantityLabel = [
+                'en' => 'Quantity',
+                'nl' => 'Aantal',
+                'da' => 'Antal',
+            ][$language];
+            $formattedLineTotal = $language === 'da'
+                ? number_format($lineTotal, 2, ',', '.') . ' kr.'
+                : '€' . number_format($lineTotal, 2);
 
             $itemsRows .= '
             <tr>
                 <td style="padding:12px 0; border-bottom:1px solid #dce7ef;">
-                    <strong>' . $escape($item->name) . '</strong><br>
-                    <span>Quantity: ' . $quantity . '</span>
+                    <strong>' . $escape($itemName) . '</strong><br>
+                    <span>' . $quantityLabel . ': ' . $quantity . '</span>
                 </td>
                 <td align="right" style="padding:12px 0; border-bottom:1px solid #dce7ef;">
-                    €' . number_format($lineTotal, 2) . '
+                    ' . $formattedLineTotal . '
                 </td>
             </tr>';
         }
 
-        $template = file_get_contents(__DIR__ . '/mails/orderPlacedMail.html');
-
-        if ($customer && $template !== false) {
-            $emailBody = strtr($template, [
-                '{{customer_name}}' => $escape($customer->username),
-                '{{order_number}}' => $escape($orderId),
-                '{{order_date}}' => date('Y-m-d'),
-                '{{items_rows}}' => $itemsRows,
-                '{{order_total}}' => '€' . number_format($orderTotal, 2),
-            ]);
+        if ($customer) {
+            try {
+                $emailService = new EmailService();
+                $mailSent = $emailService->sendOrderPlaced(
+                    $customer->email,
+                    $customer->username,
+                    (string) $orderId,
+                    date('Y-m-d'),
+                    $itemsRows,
+                    $language === 'da'
+                        ? number_format($orderTotal, 2, ',', '.') . ' kr.'
+                        : '€' . number_format($orderTotal, 2),
+                    $language
+                );
+            } catch (\Throwable $error) {
+                error_log('Could not send order confirmation email: ' . $error->getMessage());
+            }
+        } else {
+            error_log('Could not load the customer for the order confirmation email.');
         }
 
-        $mail = new PHPMailer();
-
-        $mail->isSMTP();
-        $mail->Host = 'smtp.gmail.com';
-        $mail->SMTPAuth = true;
-        $mail->Username = 'fishnship.fish@gmail.com';
-        $mail->Password = $_ENV['FISHNSHIP_GMAIL_APP_PASSWORD'] ?? '';
-        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port = 587;
-
-        $mail->setFrom('fishnship.fish@gmail.com', "Fish 'n Ship");
-        $mail->addAddress($customer->email, $customer->username);
-        $mail->Subject = 'Your order has been placed';
-        $mail->isHTML(true);
-        $mail->Body = $emailBody;
-        $mail->AltBody = 'Your order #' . $orderId . ' has been placed. '
-            . 'Total: €' . number_format($orderTotal, 2);
-
-        $mailSent = $mail->send();
-
         if (!$mailSent) {
-            error_log('PHPMailer error: ' . $mail->ErrorInfo);
+            error_log('PHPMailer could not send order confirmation email.');
         }
     } else {
         error_log('Could not load the customer or order email template.');
@@ -294,4 +359,4 @@ $api->addEndpoint('POST', '/order', function () use ($db) {
         'warehouseSent' => $warehouseSent,
         'mailSent' => $mailSent
     ]);
-});
+}, "Puts the order in the database and sends an order conformation email");

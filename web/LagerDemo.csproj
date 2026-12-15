@@ -6,6 +6,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);editor/**;three/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
     <EmbeddedResource Include="Firmware/Upload.cmd" LogicalName="FishNShip.Upload.cmd" />
   </ItemGroup>
 </Project>
