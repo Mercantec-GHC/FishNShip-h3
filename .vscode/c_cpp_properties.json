@@ -1,0 +1,24 @@
+{
+  "version": 4,
+  "configurations": [
+    {
+      "name": "Arduino Portenta H7",
+      "includePath": [
+        "${workspaceFolder}/**",
+        "${env:USERPROFILE}\\Documents\\Arduino\\libraries\\Arduino_PortentaMachineControl\\src",
+        "${env:USERPROFILE}\\Documents\\Arduino\\libraries\\ArduinoRS485\\src",
+        "${env:USERPROFILE}\\Documents\\Arduino\\libraries\\PubSubClient\\src",
+        "${env:USERPROFILE}\\Documents\\Arduino\\libraries\\ArduinoJson",
+        "${env:USERPROFILE}\\Documents\\Arduino\\libraries\\Ethernet\\src",
+        "${env:LOCALAPPDATA}\\Arduino15\\packages\\arduino\\hardware\\mbed_portenta\\4.6.0\\**"
+      ],
+      "defines": [
+        "ARDUINO",
+        "ARDUINO_PORTENTA_H7_M7"
+      ],
+      "cStandard": "c17",
+      "cppStandard": "gnu++17",
+      "intelliSenseMode": "windows-gcc-x64"
+    }
+  ]
+}
